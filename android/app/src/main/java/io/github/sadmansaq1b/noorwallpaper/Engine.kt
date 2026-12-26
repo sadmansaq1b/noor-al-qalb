@@ -175,7 +175,7 @@ object Engine {
         val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what, st.hadithArabic, st.hadithGrade)
         val shown = sel.shown.map { it.id }
         val painter = Painter(ctx, size.x, size.y)
-        val bitmap = painter.paint(sel, photo, light = light, place = st.textPlace)
+        val bitmap = painter.paint(sel, photo, light = light, place = st.textPlace, icons = st.where == "both" || st.where == "home_only")
         painter.home?.let { Look(ctx).tone = it }
 
         val home = WallpaperManager.FLAG_SYSTEM

@@ -50,15 +50,15 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
     var home: Ink? = null
         private set
 
-    /** Without text it is the photo alone, for behind the icons of the home screen. */
-    fun paint(sel: Selection, photo: String, text: Boolean = true, light: String = "day", place: String = "middle"): Bitmap {
+    /** Without text it is the photo alone, for behind the icons of the home screen. With icons the text stays above the lowest of them. */
+    fun paint(sel: Selection, photo: String, text: Boolean = true, light: String = "day", place: String = "middle", icons: Boolean = false): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         drawPhoto(c, photo, finishes[sel.mood] ?: plain, lights[light])
         home = Tones(out).at(.08f, .45f).ink
         if (text) {
             val tones = Tones(out, (w - column) / 2 / w, (w + column) / 2 / w)
-            val fit = fit(sel, place)
+            val fit = fit(sel, place, icons)
             drawText(c, fit.layout, clearest(fit, tones), tones)
         }
         return out
@@ -246,9 +246,10 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
      * place is "middle", between the lock screen's clock and its buttons; "upper", above the very large clock that some
      * phones have in the middle; or "lower", near the bottom. A text too long for the last two goes in the middle.
      */
-    private fun fit(sel: Selection, place: String): Fit {
-        val (from, to) = when (place) { "upper" -> UPPER to UPPER_END; "lower" -> LOWER to LOWER_END; else -> TOP to BOTTOM }
-        if (place != "middle") for (scale in SCALES.takeWhile { it > .7f }) Layout(sel, scale).let { if (it.total <= h * (to - from)) return Fit(it, h * from, h * to) }
+    private fun fit(sel: Selection, place: String, icons: Boolean = false): Fit {
+        val low = if (icons) ICONS else LOWER_END
+        val (from, to) = when (place) { "upper" -> UPPER to UPPER_END; "lower" -> low - .28f to low; else -> TOP to if (icons) ICONS else BOTTOM }
+        if (to < BOTTOM) for (scale in SCALES.takeWhile { it > .7f }) Layout(sel, scale).let { if (it.total <= h * (to - from)) return Fit(it, h * from, h * to) }
         for (scale in SCALES) Layout(sel, scale).let { if (it.total <= h * (BOTTOM - TOP)) return Fit(it, h * TOP, h * BOTTOM) }
         return Fit(Layout(sel, SCALES.last()), h * TOP, h * BOTTOM)
     }
@@ -295,7 +296,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         const val BOTTOM = .89f
         private const val UPPER = .115f
         private const val UPPER_END = .37f
-        private const val LOWER = .54f
+        private const val ICONS = .75f
         private const val LOWER_END = .82f
         private const val HAZE = 150f
         private const val SALAH = "ﷺ"
