@@ -60,6 +60,8 @@ if widget:
     data.mkdir(parents=True)
     (data / "config.json").write_text(json.dumps({"widget": {
         "on": True, "prayer": True, "ramadan": True, "fasting": "always", "dhikr": True, "slots": {"dhikr": "tl", "clock": "bl"},
+        "face": "dial", "prayers": "all", "font": "soft",
+        "own": {"hijri": {"at": [0.3, 0.12, "l"], "words": "ar", "scale": 140}, "ramadan": {"words": "bn", "colour": "gold"}},
         "city": {"name": "Dhaka", "place": "Dhaka", "lat": 23.71, "lon": 90.41}}}), encoding="utf-8")
 
 try:

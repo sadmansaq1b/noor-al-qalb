@@ -81,7 +81,7 @@ FONTS = [ROOT / "fonts" / f for f in (
 SIDE_W, PAD, TOP, BOTTOM = 184, 32, 26, 36
 WIDTH, HEIGHT = 1180, 760
 LEAST = 1000, 680
-PARENTS = {"preview": "wallpapers", "times": "widget", "city": "widget", "note": "widget", "leave": "settings"}
+PARENTS = {"preview": "wallpapers", "times": "widget", "city": "widget", "note": "widget", "layouts": "widget", "leave": "settings"}
 SITE = "https://sif8.com"
 REPO = "https://github.com/sadmansaq1b/noor-al-qalb"
 
@@ -120,7 +120,7 @@ class App:
         root.minsize(*least)
         root.geometry(f"{W}x{H}+{(sw - W) // 2}+{max(0, (sh - H) // 2 - 20)}")
         self.size = (W, H)
-        for key in ("Escape", "Left", "Right", "Return"):
+        for key in ("Escape", "Left", "Right", "Up", "Down", "Return"):
             root.bind(f"<{key}>", lambda e, k=key: self.press(k))
         root.bind("<F11>", lambda e: root.attributes("-fullscreen", not root.attributes("-fullscreen")))
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -130,7 +130,8 @@ class App:
         self.serif = next((f for f in fams if f.startswith("Cormorant Garamond")), "Georgia")
         self.sans = "Inter" if "Inter" in fams else "Segoe UI"
         self.bold = "Inter SemiBold" if "Inter SemiBold" in fams else self.sans
-        self.samples = {"elegant": "DM Serif Display", "classic": "Marcellus", "modern": self.sans, "airy": "Poppins ExtraLight"}
+        self.samples = {"elegant": "DM Serif Display", "classic": "Marcellus", "modern": self.sans, "airy": "Poppins ExtraLight", "soft": self.serif}
+        self.chosen, self.undo, self.wait = "all", None, None  # on the Widgets page
 
         self.busy = False
         self.images = {}  # drawn shapes and icons, by what they are
@@ -330,14 +331,14 @@ class App:
             left -= w + gap
         return box
 
-    def segments(self, parent, options: dict, now, done, w, behind=None, fonts=None):
+    def segments(self, parent, options: dict, now, done, w, behind=None, fonts=None, h=34, size=13):
         """A few choices side by side, one of them gold."""
         behind = behind or NIGHT
         f = tk.Frame(parent, bg=behind)
         each = (w - 6 * (len(options) - 1)) / len(options)
         for i, (key, name) in enumerate(options.items()):
-            self.button(f, name, lambda k=key: k == now or done(k), each, 34, on=key == now, size=13, behind=behind,
-                        fill=CARD if behind == NIGHT else NIGHT, radius=10, font=(fonts or {}).get(key)
+            self.button(f, name, lambda k=key: k == now or done(k), each, h, on=key == now, size=size, behind=behind,
+                        fill=CARD if behind == NIGHT else NIGHT, radius=min(10, h / 2 - 3), font=(fonts or {}).get(key)
                         ).grid(row=0, column=i, padx=(0 if i == 0 else self.px(6), 0))
         return f
 
@@ -355,6 +356,37 @@ class App:
         b = tk.Label(parent, image=self.images[key], bg=behind, cursor="hand2", bd=0)
         b.bind("<Button-1>", lambda e: self.busy or cmd())
         return b
+
+    def slider(self, parent, now, least, most, moving, done, w, behind=None):
+        """A line with a knob, for a number. moving is told while it is dragged and done when it is let go."""
+        behind = behind or CARD
+        W, H, r = self.px(w), self.px(26), self.px(8)
+        c = tk.Canvas(parent, width=W, height=H, bg=behind, bd=0, highlightthickness=0, cursor="hand2")
+        if (key := ("knob", behind)) not in self.images:
+            im = Image.new("RGB", (r * 8, r * 8), behind)
+            ImageDraw.Draw(im).ellipse([0, 0, r * 8 - 1, r * 8 - 1], fill=GOLD)
+            self.images[key] = ImageTk.PhotoImage(im.resize((r * 2, r * 2), Image.LANCZOS))
+        c.create_line(r, H / 2, W - r, H / 2, fill=LINE, width=self.px(3), capstyle="round")
+        c.create_line(r, H / 2, r, H / 2, fill=GOLD, width=self.px(3), capstyle="round", tags="full")
+        c.create_image(0, H / 2, image=self.images[key], tags="knob")
+        value = [now]
+
+        def show():
+            x = r + (W - 2 * r) * (value[0] - least) / (most - least)
+            c.coords("knob", x, H / 2)
+            c.coords("full", r, H / 2, x, H / 2)
+
+        def drag(e):
+            new = least + round((most - least) * min(1, max(0, (e.x - r) / (W - 2 * r))) / 5) * 5
+            if new != value[0] and not self.busy:
+                value[0] = new
+                show()
+                moving(new)
+        c.bind("<Button-1>", drag)
+        c.bind("<B1-Motion>", drag)
+        c.bind("<ButtonRelease-1>", lambda e: value[0] != now and done(value[0]))
+        show()
+        return c
 
     def card(self, parent, w, h):
         """A box to put rows in."""
@@ -1033,78 +1065,283 @@ class App:
         import widget
         look = self.cfg["widget"]
         head = tk.Frame(page, bg=NIGHT)
-        head.pack(fill="x", pady=(0, self.px(14)))
-        words = tk.Frame(head, bg=NIGHT)
-        words.pack(side="left")
-        self.label(words, "Widgets", 34, font=self.serif).pack(anchor="w")
-        self.label(words, "Drag one to any of the nine places. They line up by themselves, on your desktop too.", 13, MUTED).pack(anchor="w", pady=(self.px(2), 0))
+        head.pack(fill="x")
+        self.label(head, "Widgets", 34, font=self.serif).pack(side="left")
         on = tk.Frame(head, bg=NIGHT)
-        on.pack(side="right", anchor="s")
+        on.pack(side="right", anchor="s", pady=(0, self.px(8)))
         self.switch(on, look["on"], lambda: self.look(on=not look["on"]), NIGHT).pack(side="right")
         self.label(on, "Show on my desktop", 14, font=self.bold).pack(side="right", padx=(0, self.px(12)))
 
-        below = tk.Frame(page, bg=NIGHT)
-        below.pack(fill="x")
+        # ready-made ones, then your own
+        row = tk.Frame(page, bg=NIGHT)
+        row.pack(fill="x", pady=(self.px(8), self.px(14)))
+        self.label(row, "Start from", 13, MUTED).pack(side="left", padx=(0, self.px(10)))
+        for name, new in widget.READY.items():
+            self.button(row, name, lambda n=name, new=new: self.put_on(n, {**widget.OFF, **new}), None, 30, size=13, radius=15
+                        ).pack(side="left", padx=(0, self.px(6)))
+        self.button(row, "My layouts", lambda: self.go("layouts"), None, 30, size=13, radius=15, fg=GOLD).pack(side="right")
+        if self.undo:
+            self.button(row, "Undo", self.take_back, None, 30, size=13, radius=15, fg=GOLD).pack(side="right", padx=(0, self.px(6)))
+
+        page.update_idletasks()
+        room = self.tall - (head.winfo_reqheight() + row.winfo_reqheight()) / self.k - 22 - 6
+        panel, gap, below = 212, 16, 194
+        wide = self.wide - panel - gap
+        sw, sh = desktop.screen_size()
+        W = self.px(min(wide, (room - below - 12) * sw / sh))
+        H = round(W * sh / sw)
+        left = tk.Frame(page, bg=NIGHT)
+        left.pack(side="left", anchor="n")
+        stage = tk.Canvas(left, width=W, height=H, bg=NIGHT, highlightthickness=0, bd=0)
+        stage.pack(anchor="w")
+        self._stage(stage, W, H)
+        self._choices(left, max(W / self.k, 500), room - H / self.k - 12)
+
         here = widget.pieces(look)
 
         def need_city(**then):
             self.go("city", then) if not look["city"] else self.look(**then)
-        col = (self.wide - 20) / 2
-
-        def pick(row, column, name, key, options, fonts=None):
-            f = tk.Frame(below, bg=NIGHT)
-            f.grid(row=row, column=column, sticky="w", padx=(0, self.px(20) if column == 0 else 0), pady=(self.px(10), 0))
-            self.label(f, name, 13, MUTED).pack(anchor="w", pady=(0, self.px(5)))
-            self.segments(f, options, look[key], lambda v: self.look(**{key: v}), col, fonts=fonts).pack()
-        pick(0, 0, "Letters", "font", {"elegant": "Elegant", "classic": "Classic", "modern": "Modern", "airy": "Airy"}, self.samples)
-        pick(0, 1, "Colour", "colour", {"auto": "Auto", "cream": "Cream", "gold": "Gold", "white": "White", "night": "Dark"})
-        pick(1, 0, "Size", "size", {"s": "Small", "m": "Medium", "l": "Large"})
-        pick(1, 1, "Clock", "hours", {"auto": "As Windows", "12": "12 hours", "24": "24 hours"})
-
-        middle = tk.Frame(page, bg=NIGHT)
-        middle.pack(fill="x", before=below, pady=(0, self.px(8)))
-        panel = 236
-        page.update_idletasks()
-        room = self.tall - (head.winfo_reqheight() + below.winfo_reqheight()) / self.k - 14 - 10
-        sw, sh = desktop.screen_size()
-        W = self.px(min(self.wide - panel - 20, room * sw / sh))
-        H = round(W * sh / sw)
-        stage = tk.Canvas(middle, width=W, height=H, bg=NIGHT, highlightthickness=0, bd=0)
-        stage.pack(side="left", anchor="n")
-        self._stage(stage, W, H)
-
-        hadith = self.cfg["show"] == "both"
-        rows = [("Hadith below the ayah", hadith, lambda: self.setting(show="ayah" if hadith else "both")),
-                ("Clock", look["time"], lambda: self.look(time=not look["time"])),
-                ("Date", look["date"], lambda: self.look(date=not look["date"])),
-                ("Hijri date", look["hijri"], lambda: self.look(hijri=not look["hijri"])),
-                ("Next prayer", "prayer" in here, lambda: need_city(prayer="prayer" not in here)),
-                ("Sehri and iftar", "fasting" in here, lambda: need_city(fasting="off" if "fasting" in here else "always")),
-                ("Days to Ramadan", look["ramadan"], lambda: self.look(ramadan=not look["ramadan"])),
-                ("Weather", "weather" in here, lambda: need_city(weather="weather" not in here)),
-                ("Dhikr counter", look["dhikr"], lambda: self.look(dhikr=not look["dhikr"])),
-                ("A line of my own", look["note_on"], lambda: self.look(note_on=not look["note_on"]))]
-        w = self.wide - W / self.k - 20
-        each = min(34, (room - 46 - 12) / len(rows))
-        side = tk.Frame(middle, bg=NIGHT)
+        clock_on = "clock" in here
+        rows = [("all", "All widgets", None, None), ("ayah", "Ayah", None, None),
+                ("clock", "Clock and date", clock_on, lambda: self.look(time=not clock_on, date=not clock_on)),
+                ("hijri", "Hijri date", look["hijri"], lambda: self.look(hijri=not look["hijri"])),
+                ("prayer", "Prayer times", "prayer" in here, lambda: need_city(prayer="prayer" not in here)),
+                ("fasting", "Sehri and iftar", "fasting" in here, lambda: need_city(fasting="off" if "fasting" in here else "always")),
+                ("ramadan", "Days to Ramadan", look["ramadan"], lambda: self.look(ramadan=not look["ramadan"])),
+                ("weather", "Weather", "weather" in here, lambda: need_city(weather="weather" not in here)),
+                ("dhikr", "Dhikr counter", look["dhikr"], lambda: self.look(dhikr=not look["dhikr"])),
+                ("note", "A line of my own", "note" in here,
+                 lambda: self.look(note_on="note" not in here) if look["note"].strip() else self.go("note"))]
+        side = tk.Frame(page, bg=NIGHT)
         side.pack(side="right", anchor="n")
-        box = self.card(side, w, each * len(rows) + 12)
+        each = min(44, (room - 46 - 12) / len(rows))
+        box = self.card(side, panel, each * len(rows) + 12)
         box.pack()
-        for i, (name, is_on, cmd) in enumerate(rows):
-            y = self.px(6 + each * (i + .5))
-            self.label(box, name, 14, bg=CARD, fg=TEXT if is_on else MUTED).place(x=self.px(18), y=y, anchor="w")
-            if name.startswith("A line") and look["note_on"]:
-                pen = self.label(box, "Edit", 13, GOLD, bg=CARD, cursor="hand2")
-                pen.bind("<Button-1>", lambda e: self.go("note"))
-                pen.place(x=self.px(w - 72), y=y, anchor="e")
-            self.switch(box, is_on, cmd if not name.startswith("A line") or look["note_on"] or look["note"].strip() else lambda: self.go("note")
-                        ).place(x=self.px(w - 16), y=y, anchor="e")
-        self.button(side, "City and prayer times", lambda: self.go("times"), w, 36, size=13).pack(pady=(self.px(10), 0))
+
+        def choose(p):
+            self.chosen = p
+            self.again()
+
+        def flip(p, cmd):
+            self.chosen = p
+            cmd()
+        for i, (p, name, is_on, cmd) in enumerate(rows):
+            now, y = p == self.chosen, self.px(6 + each * i)
+            back = NIGHT if now else CARD
+            line = tk.Label(box, image=self.shape(self.px(panel - 12), self.px(each), back, behind=CARD, radius=10), bg=CARD, bd=0, cursor="hand2")
+            line.place(x=self.px(6), y=y)
+            word = self.label(box, name, 14, bg=back, fg=GOLD if now else TEXT if is_on is not False else MUTED, cursor="hand2")
+            word.place(x=self.px(18), y=y + self.px(each / 2), anchor="w")
+            for part in (line, word):
+                part.bind("<Button-1>", lambda e, p=p: self.busy or choose(p))
+            if cmd:
+                self.switch(box, is_on, lambda p=p, cmd=cmd: flip(p, cmd), back).place(x=self.px(panel - 14), y=y + self.px(each / 2), anchor="e")
+        self.button(side, "City and prayer times", lambda: self.go("times"), panel, 36, size=13).pack(pady=(self.px(10), 0))
         if widget.shows_weather(look) and weather.latest(look["city"]) is None and self.weather_asked != "failed":
             self.fetch_weather(look["city"])
 
+    def own(self, **new):
+        """Change this for the chosen piece only, or for all of them. None goes back to what all have."""
+        import widget
+        if self.chosen == "all":
+            keys = [k for k in new if k in widget.STYLE]
+            others = {p: {k: v for k, v in o.items() if k not in keys} for p, o in (self.cfg["widget"]["own"] or {}).items()}
+            return {**new, "own": {p: o for p, o in others.items() if o}}
+        return {"own": widget.with_own(self.cfg["widget"], self.chosen, **new)}
+
+    def put_on(self, name, new):
+        """A ready-made set, or one of your own. It can be taken back."""
+        import widget
+        before = {k: self.cfg["widget"][k] for k in (*widget.KEPT, "on")}
+        if name == "Focus" and not self.cfg["widget"]["note"].strip():
+            new = {**new, "note": "Bismillah"}
+        city = self.cfg["widget"]["city"] or not (new["prayer"] or new["weather"] or new["fasting"] != "off")
+        self.undo, self.chosen = before, "all"
+        if not city:
+            return self.go("city", {**new, "on": True})
+        self.look(**new, on=True)
+        self.say(f"{name} is on your desktop")
+
+    def take_back(self):
+        before, self.undo = self.undo, None
+        self.look(**before)
+
+    def _choices(self, parent, w, h):
+        """What can be changed about the chosen piece."""
+        import widget
+        p, look = self.chosen, self.cfg["widget"]
+        mine = widget.style(look, p)
+        box = self.card(parent, w, h)
+        box.pack(anchor="w", pady=(self.px(12), 0))
+        rows, aside = [], 0 if p in ("all", "ayah") else 104
+        label, room = 74, w - 74 - 34 - (aside + 14 if aside else 0)
+
+        def pick(options, key, done=None, fonts=None, now=None):
+            return lambda: self.segments(box, options, mine[key] if now is None else now, done or (lambda v: self.look(**self.own(**{key: v}))),
+                                         room, CARD, fonts, 27, 12)
+        if p == "ayah":
+            cfg = self.cfg
+            rows = [("Place", pick({"auto": "Auto", "left": "Left", "centre": "Centre", "right": "Right"}, None, lambda v: self.setting(text_side=v), None, cfg["text_side"])),
+                    ("Letters", pick({"modern": "Modern", "elegant": "Elegant", "classic": "Classic"}, None, lambda v: self.setting(text_font=v), self.samples, cfg["text_font"])),
+                    ("Words", pick({"en": "English", "bn": "বাংলা"}, None, lambda v: self.setting(language=v), None, cfg["language"])),
+                    ("Hadith", pick({False: "Off", True: "Below the ayah"}, None, lambda v: self.setting(show="both" if v else "ayah"), None, cfg["show"] == "both"))]
+        else:
+            rows = [("Letters", pick({"elegant": "Elegant", "classic": "Classic", "modern": "Modern", "airy": "Airy", "soft": "Soft"}, "font", None, self.samples)),
+                    ("Colour", lambda: self._colours(box, mine["colour"], CARD)),
+                    ("Size", lambda: self._sizes(box, mine, room))]
+            english = {"en": "English", "bn": "বাংলা"}
+            rows += {"all": [("Words", pick(english, "words")),
+                             ("Clock", pick({"auto": "As Windows", "12": "12 hours", "24": "24 hours"}, "hours"))],
+                     "clock": [("Face", pick({"figures": "Figures", "stacked": "Stacked", "dial": "Dial"}, "face", lambda v: self.look(face=v, time=True))),
+                               ("Show", pick({(True, True): "Both", (True, False): "Time", (False, True): "Date"}, None,
+                                             lambda v: self.look(time=v[0], date=v[1]), None, (look["time"], look["date"]))),
+                               ("Words", pick(english, "words"))],
+                     "hijri": [("Words", pick({**english, "ar": "Arabic"}, "words"))],
+                     "prayer": [("Show", pick({"next": "The next one", "all": "All five"}, "prayers", lambda v: self.look(prayers=v))),
+                                ("Words", pick(english, "words"))],
+                     "fasting": [("Show", pick({"ramadan": "In Ramadan", "always": "Every day"}, "fasting",
+                                               lambda v: self.look(fasting=v) if look["city"] else self.go("city", {"fasting": v}))),
+                                 ("Words", pick(english, "words"))],
+                     "ramadan": [("Words", pick(english, "words"))],
+                     "weather": [("Degrees", pick({False: "°C", True: "°F"}, "fahrenheit", lambda v: self.look(fahrenheit=v))),
+                                 ("Words", pick(english, "words"))],
+                     "dhikr": [("Count", pick({"prayer": "33, 33, 34", "free": "Without end"}, "count", lambda v: self.look(count=v))),
+                               ("Words", pick({**english, "ar": "Arabic"}, "words")),
+                               ("Today", lambda: self.button(box, "Start again", self.count_again, 110, 27, size=12, behind=CARD, fill=NIGHT, radius=10))],
+                     "note": [("Text", lambda: self.button(box, "Change the words", lambda: self.go("note"), 140, 27, size=12, behind=CARD, fill=NIGHT, radius=10))]}[p]
+        each = min(36, (h - 16) / 6)
+        top = (h - each * len(rows)) / 2 if len(rows) < 6 and h < 230 else 10
+        for i, (name, make) in enumerate(rows):
+            y = self.px(top + each * (i + .5))
+            self.label(box, name, 13, MUTED, bg=CARD).place(x=self.px(18), y=y, anchor="w")
+            make().place(x=self.px(18 + label), y=y, anchor="w")
+        if aside:
+            self._places(box, w - 16 - aside, h, aside, mine)
+
+    def _colours(self, parent, now, behind):
+        import widget
+        f = tk.Frame(parent, bg=behind)
+        for name in ("auto", *widget.COLOURS):
+            n = self.px(26)
+            if (key := ("ink", name, name == now, behind)) not in self.images:
+                im = Image.new("RGB", (n * 4, n * 4), behind)
+                d = ImageDraw.Draw(im)
+                if name == now:
+                    d.ellipse([0, 0, n * 4 - 1, n * 4 - 1], fill=GOLD)
+                    d.ellipse([n * .3, n * .3, n * 3.7, n * 3.7], fill=behind)
+                a, b = n * .7, n * 3.3
+                fill = widget.COLOURS.get(name, widget.COLOURS["cream"])
+                d.ellipse([a, a, b, b], fill=fill, outline=MUTED if name == "night" else None, width=self.px(1) * 4)
+                if name == "auto":
+                    d.pieslice([a, a, b, b], 45, 225, fill=widget.COLOURS["night"], outline=MUTED, width=self.px(1) * 3)
+                self.images[key] = ImageTk.PhotoImage(im.resize((n, n), Image.LANCZOS))
+            dot = tk.Label(f, image=self.images[key], bg=behind, bd=0, cursor="hand2")
+            dot.pack(side="left", padx=(0, self.px(7)))
+            dot.bind("<Button-1>", lambda e, c=name: self.busy or self.look(**self.own(colour=c)))
+            dot.bind("<Enter>", lambda e, c=name: self.busy or self.say(
+                {"auto": "Light or dark, whichever stands out on the photo", "night": "Dark"}.get(c, c.capitalize()), stay=True, quiet=True))
+            dot.bind("<Leave>", lambda e: self.busy or self.say(""))
+        return f
+
+    def _sizes(self, parent, mine, room):
+        """How large, and how strong the letters are."""
+        import widget
+        f = tk.Frame(parent, bg=CARD)
+        w = (room - 66) / 2
+
+        def part(key, least, most):
+            tell = {"scale": "Size", "strength": "Strength"}[key]
+            return self.slider(f, round(widget.percent(mine[key], least, most) * 100), least, most,
+                               lambda v: (self.paint(self.own(**{key: v})), self.say(f"{tell} {v}%", stay=True, quiet=True)),
+                               lambda v: (self.look(**self.own(**{key: v})), self.say(f"{tell} {v}%", quiet=True)), w)
+        part("scale", widget.LEAST, widget.MOST).pack(side="left")
+        self.label(f, "Strength", 13, MUTED, bg=CARD).pack(side="left", padx=self.px(6))
+        part("strength", 30, 100).pack(side="left")
+        return f
+
+    def _places(self, box, x, h, w, mine):
+        """The nine places as dots, how the lines stand below each other, and a way back to the common style."""
+        import widget
+        p, look = self.chosen, self.cfg["widget"]
+        now = None if widget.free_at(look, p) else widget.slot_of(look, p)
+        H, W = self.px(min(96, h * .47)), self.px(w)
+        pad = tk.Canvas(box, width=W, height=H, bg=CARD, bd=0, highlightthickness=0, cursor="hand2")
+        pad.create_image(0, 0, image=self.shape(W, H, NIGHT, behind=CARD, radius=10), anchor="nw")
+        for i, r in enumerate("tmb"):
+            for j, c in enumerate("lcr"):
+                cx, cy, n = W * (.2 + .3 * j), H * (.2 + .3 * i), self.px(5 if r + c == now else 3)
+                pad.create_polygon(cx, cy - n, cx + n, cy, cx, cy + n, cx - n, cy, fill=GOLD if r + c == now else MUTED)
+
+        def put(e):
+            slot = "tmb"[min(2, max(0, int((e.y / H - .05) / .3)))] + "lcr"[min(2, max(0, int((e.x / W - .05) / .3)))]
+            self.look(slots=widget.move(look, p, slot), own=widget.with_own(look, p, at=None))
+        pad.bind("<Button-1>", lambda e: self.busy or put(e))
+        pad.place(x=self.px(x), y=self.px(12))
+        lines = tk.Frame(box, bg=CARD)
+        for a in "lcr":
+            here = mine["align"] == a
+            n = self.px(30)
+            if (key := ("lines", a, here)) not in self.images:
+                im = Image.new("RGB", (n * 3, n * 3), CARD)
+                d = ImageDraw.Draw(im)
+                d.rounded_rectangle([0, 0, n * 3 - 1, n * 3 - 1], n * .9, fill=GOLD if here else NIGHT)
+                for i, long in enumerate((1.5, .9, 1.25)):
+                    left = {"l": n * .75, "c": n * (1.5 - long / 2), "r": n * (2.25 - long)}[a]
+                    d.line([left, n * (.98 + .52 * i), left + n * long, n * (.98 + .52 * i)], fill=ON if here else TEXT, width=self.px(1.5) * 3)
+                self.images[key] = ImageTk.PhotoImage(im.resize((n, n), Image.LANCZOS))
+            b = tk.Label(lines, image=self.images[key], bg=CARD, bd=0, cursor="hand2")
+            b.pack(side="left", padx=(0 if a == "l" else self.px(7), 0))
+            b.bind("<Button-1>", lambda e, a=a, here=here: self.busy or self.look(**self.own(align=None if here else a)))
+        lines.place(x=self.px(x + w / 2), y=self.px(12) + H + self.px(10), anchor="n")
+        if set((look["own"] or {}).get(p, {})) & set(widget.STYLE):
+            back = self.label(box, "Same as all", 12, GOLD, bg=CARD, cursor="hand2")
+            back.bind("<Button-1>", lambda e: self.busy or self.look(**self.own(**dict.fromkeys(widget.STYLE))))
+            back.place(x=self.px(x + w / 2), y=self.px(12) + H + self.px(48), anchor="n")
+
+    def count_again(self):
+        import widget
+        engine._write_json(widget.DHIKR_PATH, {})
+        self.look()  # touches config.json, which the widget looks at
+
+    def _layouts(self, page):
+        import widget
+        look = self.cfg["widget"]
+        kept = [q for q in look["layouts"] or [] if isinstance(q, dict) and isinstance(q.get("look"), dict) and q.get("name")]
+        self.button(page, "Back", lambda: self.go("widget"), 84, 34, size=13, radius=17).pack(anchor="w", pady=(0, self.px(14)))
+        self.title(page, "My layouts", "Keep the widgets as they are now, and come back to them later.")
+        row = tk.Frame(page, bg=NIGHT)
+        row.pack(anchor="w", pady=(0, self.px(20)))
+        box, field = self.entry(row, 360, 42, "", "Name this layout", 15)
+        box.pack(side="left")
+
+        def keep():
+            name = field.get().strip()[:24]
+            if not name:
+                return field.focus_set()
+            others = [q for q in kept if q["name"] != name]
+            if len(others) >= 8:
+                return self.say("There is room for eight. Delete one first.", ok=False)
+            self.look(layouts=[*others, {"name": name, "look": {k: look[k] for k in widget.KEPT}}])
+            self.say(f"{name} is kept")
+
+        def use(q):
+            self.page, self.args = "widget", ()
+            self.put_on(q["name"], {**widget.OFF, **{k: v for k, v in q["look"].items() if k in widget.KEPT}})
+        self.button(row, "Keep it", keep, 100, 42, on=True, radius=21).pack(side="left", padx=(self.px(10), 0))
+        if not kept:
+            self.label(page, "Nothing kept yet.", 14, MUTED).pack(anchor="w")
+        w = min(self.wide, 720)
+        for q in kept:
+            line = self.card(page, w, 46)
+            line.pack(anchor="w", pady=(0, self.px(6)))
+            self.label(line, q["name"], 14, bg=CARD, font=self.bold).place(x=self.px(20), rely=.5, anchor="w")
+            self.button(line, "Use", lambda q=q: use(q), 70, 30, size=13, behind=CARD, fill=NIGHT, radius=10).place(x=self.px(w - 98), rely=.5, anchor="e")
+            self.button(line, "Delete", lambda q=q: self.look(layouts=[o for o in kept if o is not q]), 78, 30, size=13, behind=CARD, fg=MUTED, radius=10
+                        ).place(x=self.px(w - 12), rely=.5, anchor="e")
+        self.keys.update({"Escape": lambda: self.go("widget"), "Return": keep})
+
     def _stage(self, stage, W, H):
-        """A small copy of the desktop, on which the pieces can be dragged."""
+        """A small copy of the desktop, on which the pieces can be chosen and dragged."""
         import weather
         import widget
         look = self.cfg["widget"]
@@ -1116,56 +1353,93 @@ class App:
         self.stage_back = ImageTk.PhotoImage(self._round(back, 18, NIGHT))
         stage.create_image(0, 0, image=self.stage_back, anchor="nw")
         (sw, sh), area = desktop.screen_size(), desktop.work_area()
-        k = H / 1080
-        with engine.DRAWING:
-            scene = widget.Scene(look, dt.datetime.now(), int(self.cfg["hijri_offset"]), (W, H), tuple(v * n / s for v, n, s in zip(area, (W, H, W, H), (sw, sh, sw, sh))),
-                                 k, weather.latest(look["city"]) if widget.shows_weather(look) else None, self.weather_asked != "failed", None,
-                                 self.state.get("text_box"), back, zoom=min(1.35, max(1.0, .56 / k)))
-        self.pieces = {p: ImageTk.PhotoImage(pic) for p, (pic, _) in scene.pictures.items()}
-        for p, (_, at) in scene.pictures.items():
-            stage.create_image(*at, image=self.pieces[p], anchor="nw", tags=(p, "piece"))
-        if not scene.pictures:
-            stage.create_text(W / 2, H * .9, text="Turn one on and it shows here", font=self.font(14), fill=CREAM)
-        grab = {}
-        left, right = widget.room(scene.text_box, scene.area)
-        m = widget.MARGIN * k
-        spots = {"l": left + m, "c": (left + right) / 2, "r": right - m}, {"t": scene.area[1] + m, "m": (scene.area[1] + scene.area[3]) / 2, "b": scene.area[3] - m}
+        area = tuple(v * n / s for v, n, s in zip(area, (W, H, W, H), (sw, sh, sw, sh)))
+        k, scene, grab = H / 1080, None, {}
+        sky = weather.latest(look["city"]) if widget.shows_weather(look) else None
+
+        def mark():
+            """Four small corners around the chosen one."""
+            stage.delete("mark")
+            if self.chosen in scene.pictures:
+                at, (l, t, r, b), n = stage.coords(self.chosen), scene.boxes[self.chosen], self.px(6)
+                l, t, r, b = at[0] + l - n, at[1] + t - n, at[0] + r + n, at[1] + b + n
+                for x, y, dx, dy in ((l, t, n, n), (r, t, -n, n), (l, b, n, -n), (r, b, -n, -n)):
+                    stage.create_line(x + dx, y, x, y, x, y + dy, fill="#e6c98a", width=self.px(1.5), tags="mark")
+
+        def paint(new=None):
+            nonlocal scene
+            with engine.DRAWING:
+                scene = widget.Scene({**look, **(new or {})}, dt.datetime.now(), int(self.cfg["hijri_offset"]), (W, H), area, k, sky,
+                                     self.weather_asked != "failed", None, self.state.get("text_box"), back, zoom=min(1.35, max(1.0, .56 / k)))
+            stage.delete("piece", "empty")
+            self.pieces = {p: ImageTk.PhotoImage(pic) for p, (pic, _) in scene.pictures.items()}
+            for p, (_, at) in scene.pictures.items():
+                stage.create_image(*at, image=self.pieces[p], anchor="nw", tags=(p, "piece"))
+            if not scene.pictures:
+                stage.create_text(W / 2, H * .9, text="Turn one on and it shows here", font=self.font(14), fill=CREAM, tags="empty")
+            mark()
+        paint()
+        self.paint = paint
+
+        def under(x, y):
+            for p, (_, (px, py)) in reversed(list(scene.pictures.items())):
+                l, t, r, b = scene.boxes[p]
+                if px + l - 8 <= x <= px + r + 8 and py + t - 8 <= y <= py + b + 8:
+                    return p
 
         def press(e):
-            for p, (pic, (x, y)) in reversed(list(scene.pictures.items())):
-                l, t, r, b = scene.boxes[p]
-                if x + l - 8 <= e.x <= x + r + 8 and y + t - 8 <= e.y <= y + b + 8:
-                    grab.update(piece=p, dx=e.x - x, dy=e.y - y, moved=False)
-                    return
-
-        def guide(slot):
-            stage.delete("guide")
-            for c, x in spots[0].items():
-                stage.create_line(x, 0, x, H, fill=CREAM, dash=(2, 5), tags="guide")
-                for r, y in spots[1].items():
-                    n = self.px(6 if r + c == slot else 3)
-                    stage.create_polygon(x, y - n, x + n, y, x, y + n, x - n, y, fill="#e6c98a" if r + c == slot else CREAM, tags="guide")
-            stage.tag_raise("piece")
+            p = under(e.x, e.y)
+            if p and not self.busy:
+                x, y = stage.coords(p)
+                grab.update(piece=p, dx=e.x - x, dy=e.y - y, x=e.x, y=e.y, moved=False)
 
         def drag(e):
-            if not grab:
+            if not grab or not grab["moved"] and abs(e.x - grab["x"]) + abs(e.y - grab["y"]) < 4:
                 return
-            x, y = e.x - grab["dx"], e.y - grab["dy"]
+            p = self.chosen = grab["piece"]
             grab["moved"] = True
-            stage.coords(grab["piece"], x, y)
-            guide(scene.slot_at(grab["piece"], x, y))
+            x, y, slot, lines = scene.snap(p, e.x - grab["dx"], e.y - grab["dy"])
+            stage.coords(p, x, y)
+            stage.delete("guide")
+            for way, at in lines:
+                stage.create_line(*((at, 0, at, H) if way == "x" else (0, at, W, at)), fill="#e6c98a", dash=(2, 4), tags="guide")
+            stage.tag_raise("piece")
+            mark()
 
         def drop(e):
-            if grab and grab["moved"]:
-                p, x, y = grab["piece"], e.x - grab["dx"], e.y - grab["dy"]
-                grab.clear()
-                self.look(slots=scene.dropped(look, p, x, y))
+            was = dict(grab)
             grab.clear()
+            if was and was["moved"]:
+                return self.look(**scene.dropped(look, was["piece"], e.x - was["dx"], e.y - was["dy"]))
+            p = was.get("piece", "all")
+            if p != self.chosen and not self.busy:
+                self.chosen = p
+                self.again()
+
+        def step(dx, dy):
+            """An arrow key moves the chosen one by two pixels of a 1080 screen."""
+            p = self.chosen
+            if p not in scene.pictures or self.busy:
+                return
+            x, y = stage.coords(p)
+            l, t, r, b = scene.boxes[p]
+            x, y = min(max(x + dx * 2 * k, -l), W - r), min(max(y + dy * 2 * k, -t), H - b)
+            stage.coords(p, x, y)
+            mark()
+            if self.wait:
+                self.root.after_cancel(self.wait)
+            turn = self.turn
+
+            def keep():
+                self.wait = None
+                if turn == self.turn:
+                    self.look(own=widget.with_own(look, p, at=scene.at(p, x, y)))
+            self.wait = self.root.after(500, keep)
+        self.keys.update({"Left": lambda: step(-1, 0), "Right": lambda: step(1, 0), "Up": lambda: step(0, -1), "Down": lambda: step(0, 1)})
         stage.bind("<Button-1>", press)
         stage.bind("<B1-Motion>", drag)
         stage.bind("<ButtonRelease-1>", drop)
-        stage.tag_bind("piece", "<Enter>", lambda e: stage.configure(cursor="fleur"))
-        stage.tag_bind("piece", "<Leave>", lambda e: stage.configure(cursor=""))
+        stage.bind("<Motion>", lambda e: stage.configure(cursor="fleur" if under(e.x, e.y) else ""))
 
     def _note(self, page):
         look = self.cfg["widget"]

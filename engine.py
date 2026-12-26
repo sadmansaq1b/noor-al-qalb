@@ -80,8 +80,9 @@ DEFAULT_CONFIG = {
 DEFAULT_WIDGET = {  # the time and weather on the desktop, see widget.py
     "on": False, "time": True, "date": True, "hijri": True, "weather": False, "fahrenheit": False,
     "prayer": False, "fasting": "off", "ramadan": False, "method": "karachi", "hanafi": True,
-    "dhikr": False, "note_on": False, "note": "", "font": "elegant", "colour": "auto", "size": "m", "hours": "auto",
-    "city": None, "slots": None,
+    "dhikr": False, "note_on": False, "note": "", "font": "elegant", "colour": "auto", "hours": "auto",
+    "scale": 100, "strength": 100, "align": None, "words": "en", "face": "figures", "prayers": "next", "count": "prayer",
+    "city": None, "slots": None, "own": None, "layouts": None,
 }
 if not desktop.HAS_INSTALLER:
     DEFAULT_CONFIG["start_at_login"] = True
@@ -142,7 +143,13 @@ def load_config() -> dict:
         cfg["photos"] = "both"
     if cfg["language"] not in LANGUAGES:
         cfg["language"] = "en"
-    cfg["widget"] = {**DEFAULT_WIDGET, **(cfg.get("widget") or {})}
+    look = cfg.get("widget") or {}
+    if "scale" not in look and look.get("size") in ("s", "l"):  # before 1.4
+        look = {**look, "scale": 80 if look["size"] == "s" else 125}
+    cfg["widget"] = {**DEFAULT_WIDGET, **look}
+    for key, kind in (("own", dict), ("slots", dict), ("layouts", list)):
+        if not isinstance(cfg["widget"][key], kind):
+            cfg["widget"][key] = None
     if cfg["widget"]["fasting"] not in ("off", "ramadan", "always"):
         cfg["widget"]["fasting"] = "off"
     if cfg["text_font"] not in ("elegant", "classic", "modern"):

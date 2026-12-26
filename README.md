@@ -123,10 +123,12 @@ photos and settings. Or without opening the window:
   you like. Your favourites and your own photos are here too. Click one to see it large with today's text on it, or on
   the full screen, before you use it. **Use these every day** takes your daily wallpaper from exactly what is listed.
   In Ramadan and on Eid the wallpapers of those days come by themselves
-- **Widgets** (Windows): a clock, the date, the Hijri date, the next prayer, sehri and iftar, the days to Ramadan, the weather,
-  a dhikr counter and a line of your own, straight on the wallpaper, behind your windows. Drag one to any of nine places: they line up
-  by themselves, keep the same edges and stay clear of the text. Choose the letters, colour and size. A click on the dhikr counter counts one:
-  33 Subhanallah, 33 Al-hamdulillah and 34 Allahu Akbar (Sahih Muslim 596). It is off until you turn it on.
+- **Widgets** (Windows): a clock, the Hijri date, prayer times, sehri and iftar, the days to Ramadan, the weather,
+  a dhikr counter and a line of your own, straight on the wallpaper, behind your windows. Start from a ready-made set or
+  keep layouts of your own. Drag a widget anywhere: it lines up with the edges and with the others, and the arrow keys move it a little.
+  Each one can have its own letters, colour, size, strength, alignment and words (English or Bangla, and Arabic for the Hijri date and dhikr).
+  The clock has figures, stacked figures or a dial, and prayer times show the next one or all five. A click on the dhikr counter counts one:
+  33 Subhanallah, 33 Al-hamdulillah and 34 Allahu Akbar (Sahih Muslim 596), or without end. They are off until you turn them on.
   The wallpaper itself carries no date, only the text.
   The internet is only used to find your city and, with Weather on, for its weather about once an hour, both from
   [Open-Meteo.com](https://open-meteo.com). The widgets add about 20 MB of RAM while they are on

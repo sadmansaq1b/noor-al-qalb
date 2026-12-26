@@ -238,7 +238,7 @@ class ArabicFont:
     def __init__(self, name: str, size: int):
         import freetype
         import uharfbuzz as hb
-        self.size = size
+        self.size, self.features = size, {}
         data = (FONTS / name).read_bytes()
         face = hb.Face(data)
         self.hbfont = hb.Font(face)
@@ -257,7 +257,7 @@ class ArabicFont:
         buf = hb.Buffer()
         buf.add_str(text.translate(self._DISPLAY_MAP))
         buf.guess_segment_properties()
-        hb.shape(self.hbfont, buf, {})
+        hb.shape(self.hbfont, buf, self.features)
         return list(zip(buf.glyph_infos, buf.glyph_positions))
 
     def width(self, text):
