@@ -4,7 +4,7 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_glass"
+    android:background="@drawable/widget_clear"
     android:gravity="center"
     android:orientation="vertical"
     android:paddingHorizontal="14dp"
@@ -15,9 +15,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:maxLines="1"
-        android:shadowColor="#400A101C"
-        android:shadowDy="0"
-        android:shadowRadius="12"
         android:textColor="#F4F0E6"
         android:fontFamily="sans-serif-light"
         android:format12Hour="h:mm"
@@ -36,9 +33,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:shadowColor="#400A101C"
-            android:shadowDy="0"
-            android:shadowRadius="12"
             android:textColor="#F4F0E6"
             android:format12Hour="EEE d MMM"
             android:format24Hour="EEE d MMM"
@@ -49,9 +43,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:shadowColor="#400A101C"
-            android:shadowDy="0"
-            android:shadowRadius="12"
             android:textColor="#F4F0E6"
             android:textSize="14dp" />
     </LinearLayout>
@@ -62,12 +53,20 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:maxLines="1"
-        android:shadowColor="#400A101C"
-        android:shadowDy="0"
-        android:shadowRadius="12"
         android:textColor="#F4F0E6"
         android:includeFontPadding="false"
         android:textSize="17dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/prayer2"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:maxLines="1"
+        android:textColor="#F4F0E6"
+        android:includeFontPadding="false"
+        android:textSize="15dp"
         android:visibility="gone" />
 
     <TextView
@@ -76,9 +75,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:maxLines="1"
-        android:shadowColor="#400A101C"
-        android:shadowDy="0"
-        android:shadowRadius="12"
         android:textColor="#F4F0E6"
         android:includeFontPadding="false"
         android:textSize="15dp"
@@ -90,9 +86,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:maxLines="1"
-        android:shadowColor="#400A101C"
-        android:shadowDy="0"
-        android:shadowRadius="12"
         android:textColor="#F4F0E6"
         android:includeFontPadding="false"
         android:textSize="14dp"
@@ -117,9 +110,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:shadowColor="#400A101C"
-            android:shadowDy="0"
-            android:shadowRadius="12"
             android:textColor="#F4F0E6"
             android:layout_marginStart="6dp"
             android:textSize="17dp" />
@@ -129,12 +119,32 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:shadowColor="#400A101C"
-            android:shadowDy="0"
-            android:shadowRadius="12"
             android:textColor="#F4F0E6"
             android:layout_marginStart="8dp"
             android:ellipsize="end"
             android:textSize="14dp" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/dhikr"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingVertical="7dp"
+        android:maxLines="1"
+        android:textColor="#F4F0E6"
+        android:includeFontPadding="false"
+        android:textSize="15dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/note"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#F4F0E6"
+        android:includeFontPadding="false"
+        android:textSize="14dp"
+        android:visibility="gone" />
 </LinearLayout>

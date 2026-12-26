@@ -26,25 +26,29 @@ object Photos {
 
     val KINDS = linkedMapOf("mosques" to "Mosques", "sky" to "Sky", "sea" to "Sea", "lakes" to "Lakes", "mountains" to "Mountains",
         "forest" to "Forest", "desert" to "Desert", "fields" to "Fields", "flowers" to "Flowers", "paths" to "Paths", "mist" to "Mist",
-        "night" to "Night")
+        "night" to "Night", "patterns" to "Patterns")
 
-    /** kind, photographer and page of one of the app's photos. */
-    class About(val kind: String, val by: String, val title: String)
+    /** Collections that go across the kinds. Which photo is in which is worked out by tools/build_android_assets.py. */
+    val SETS = linkedMapOf("quiet" to "Sakinah", "painted" to "Painted light", "haramain" to "Makkah, Madinah", "pray" to "A place to pray", "empty" to "Almost nothing")
+
+    /** kind, photographer, page and collections of one of the app's photos, and whether text stands out on it by its colour alone. */
+    class About(val kind: String, val by: String, val title: String, val sets: List<String>, val clear: Boolean)
 
     private var known: Map<String, About>? = null
 
     /** The app's own photos, such as "sad/dawn.jpg", from the list that tools/build_android_assets.py writes. */
     @Synchronized
     fun noor(ctx: Context): Map<String, About> = known ?: org.json.JSONObject(ctx.assets.open("photos.json").bufferedReader().use { it.readText() })
-        .let { o -> o.keys().asSequence().sorted().associateWith { k -> o.getJSONArray(k).let { About(it.getString(0), it.getString(1), it.getString(2)) } } }
+        .let { o -> o.keys().asSequence().sorted().associateWith { k -> o.getJSONArray(k).let { About(it.getString(0), it.getString(1), it.getString(2), it.getString(3).split(' '), it.getInt(4) == 1) } } }
         .also { known = it }
 
-    /** What the app lists: "both" for all of them, "mine", "noor", "favourites" or one kind, such as "kind:sea". */
+    /** What the app lists: "both" for all of them, "mine", "noor", "favourites" one kind, such as "kind:sea", or one collection, such as "set:quiet". */
     fun shown(ctx: Context, which: String, favourites: List<String>): List<String> = when {
         which == "favourites" -> favourites.reversed().filter { exists(ctx, it) }
         which == "mine" -> list(ctx)
         which == "noor" -> noor(ctx).keys.toList()
         which.startsWith("kind:") -> noor(ctx).filter { "kind:${it.value.kind}" == which }.keys.toList()
+        which.startsWith("set:") -> noor(ctx).filter { which.removePrefix("set:") in it.value.sets }.keys.toList()
         else -> list(ctx) + noor(ctx).keys
     }
 

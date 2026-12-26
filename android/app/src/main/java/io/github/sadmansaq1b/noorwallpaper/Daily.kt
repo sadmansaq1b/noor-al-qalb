@@ -37,7 +37,7 @@ object Daily {
         if (!on) return alarms.cancel(wake)
         val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
         // sooner if the next prayer or the photo's light changes before that
-        val sooner = listOfNotNull(if (widget) Look(ctx).nextPrayer()?.second else null,
+        val sooner = listOfNotNull(if (widget && !Look(ctx).five) Look(ctx).nextPrayer()?.second else null,
             if (widget) Look(ctx).nextFast(Engine.load(ctx).hijriOffset)?.second else null,
             Engine.load(ctx).takeIf { it.daily && it.light }?.let { Prayer.light(Instant.now(), Look(ctx).city).second })
         val at = (sooner + midnight.toInstant()).min().plusSeconds(20)

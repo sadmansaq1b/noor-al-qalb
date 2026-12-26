@@ -36,7 +36,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** The app's four screens: Today, Photos, Widget and Settings. */
+/** The app's four screens: Today, Wallpapers, Widget and Settings. */
 class MainActivity : Ui() {
     private lateinit var scroll: ScrollView
     private lateinit var pill: TextView
@@ -69,7 +69,7 @@ class MainActivity : Ui() {
 
     private fun tabs() = LinearLayout(this).apply {
         setPadding(dp(8), dp(4), dp(8), dp(4))
-        listOf("Today" to R.drawable.ic_today, "Photos" to R.drawable.ic_photos, "Widget" to R.drawable.ic_widget,
+        listOf("Today" to R.drawable.ic_today, "Wallpapers" to R.drawable.ic_photos, "Widget" to R.drawable.ic_widget,
             "Settings" to R.drawable.ic_settings).forEachIndexed { i, (name, image) ->
             val pic = icon(image)
             val word = text(name, 11f, MUTED)
@@ -194,12 +194,13 @@ class MainActivity : Ui() {
         d.show()
     }
 
-    // ── Photos ──
+    // ── Wallpapers ──
     private fun photos(page: LinearLayout) {
-        title(page, "Photos", "${Photos.noor(this).size} come with Noor. Add your own too: they stay on this phone, and your gallery isn't changed.")
-        page.addView(button("Add photos", R.drawable.ic_add, strong = true) { pickPhotos() }, wide())
+        title(page, "Wallpapers", "${Photos.noor(this).size} come with Noor. Your own stay on this phone, and your gallery isn't changed.")
+        page.addView(button("Add your own", R.drawable.ic_add, strong = true) { pickPhotos() }, wide())
         page.gap(18)
-        val names = linkedMapOf("both" to "All", "favourites" to "Favourites", "mine" to "My photos", "noor" to "Noor's")
+        val names = linkedMapOf("both" to "All", "favourites" to "Favourites", "mine" to "Mine", "noor" to "Noor's")
+        for ((k, v) in Photos.SETS) names["set:$k"] = v
         for ((k, v) in Photos.KINDS) names["kind:$k"] = v
         val bar = LinearLayout(this)
         for ((key, name) in names) {
@@ -227,9 +228,9 @@ class MainActivity : Ui() {
             val all = Photos.shown(this, view, st.favourites)
             use.visibility = if (st.photos != view && all.isNotEmpty()) View.VISIBLE else View.GONE
             used.visibility = if (st.photos == view) View.VISIBLE else View.GONE
-            hint.text = if (all.isNotEmpty()) "Tap a photo to use it, or its heart to keep it in your favourites."
-                else if (view == "favourites") "Tap the heart on a photo to keep it here."
-                else if (view == "mine") "You haven't added any photos yet." else "No photos here yet."
+            hint.text = if (all.isNotEmpty()) "Tap one to use it, or its heart to keep it in your favourites."
+                else if (view == "favourites") "Tap the heart on a wallpaper to keep it here."
+                else if (view == "mine") "You haven't added any photos yet." else "Nothing here yet."
             if (grid.tag != all) {
                 grid.tag = all
                 grid.removeAllViews()
@@ -371,22 +372,22 @@ class MainActivity : Ui() {
         live {
             val photo = Engine.load(this).bg?.takeIf { Photos.exists(this, it) } ?: FIRST
             show(behind, "behind $photo") { Photos.small(pageWidth / 2) { Photos.open(this, photo) } }
-            val now = "${Look(this)} ${LocalDate.now()} ${Engine.load(this).hijriOffset}"
+            val now = "${Look(this)} ${LocalDate.now()} ${Engine.load(this).hijriOffset} $photo"
             if (holder.tag != now) {
                 holder.tag = now
                 holder.removeAllViews()
                 val w = (pageWidth / resources.displayMetrics.density).toInt() - 36
-                holder.addView(Widget.views(this, w, 160).apply(this, holder))
+                holder.addView(Widget.views(this, w, 160, toneOf(photo)).apply(this, holder))
             }
         }
         page.addView(button("Add to home screen", R.drawable.ic_add, strong = true) { addWidget() }, wide(14))
-        page.addView(text("To take it off again, hold it on the home screen and drag it to Remove.", 12f, MUTED).apply { gravity = Gravity.CENTER }, wide(10))
+        page.addView(text("Hold it on the home screen to move it, resize it or take it off.", 12f, MUTED).apply { gravity = Gravity.CENTER }, wide(10))
 
         page.gap(22)
         page.addView(section("Show"))
         fun part(name: String, on: Look.() -> Boolean, flip: Look.() -> Unit) = switch(name, null, { Look(this).on() }) {
             val l = Look(this)
-            if (l.on() && listOf(l.time, l.date, l.hijri, l.showsWeather, l.showsPrayer, l.fasting == "always" && l.showsFasting, l.ramadan).count { it } == 1) say("Keep at least one of these on")
+            if (l.on() && listOf(l.time, l.date, l.hijri, l.showsWeather, l.showsPrayer, l.fasting == "always" && l.showsFasting, l.ramadan, l.dhikr, l.note.isNotEmpty()).count { it } == 1) say("Keep at least one of these on")
             else look(flip)
         }
         page.addView(card(
@@ -398,7 +399,13 @@ class MainActivity : Ui() {
                 else if (city == null) askCity { weather = true }
                 else { weather = true; fetchWeather() }
             },
-            part("Next prayer", { showsPrayer }) { if (city == null) { askCity { prayer = true } } else { prayer = !prayer } },
+            choice("Prayer times", { PRAYERS[Look(this).run { if (!showsPrayer) "off" else if (five) "five" else "next" }].orEmpty() }) {
+                val keys = PRAYERS.keys.toList()
+                choose("Show prayer times", PRAYERS.values.toList(), Look(this).run { if (!showsPrayer) 0 else if (five) 2 else 1 }) {
+                    val edit: Look.() -> Unit = { prayer = keys[it] != "off"; five = keys[it] == "five" }
+                    if (keys[it] != "off" && Look(this).city == null) askCity(edit) else look(edit)
+                }
+            },
             choice("Sehri and iftar", { FASTS[if (Look(this).showsFasting) Look(this).fasting else "off"].orEmpty() }) {
                 val keys = FASTS.keys.toList()
                 choose("Show sehri and iftar", FASTS.values.toList(), if (Look(this).showsFasting) keys.indexOf(Look(this).fasting) else 0) {
@@ -407,6 +414,8 @@ class MainActivity : Ui() {
                 }
             },
             part("Days to Ramadan", { ramadan }) { ramadan = !ramadan },
+            part("Dhikr counter", { dhikr }) { dhikr = !dhikr; if (dhikr) say("Tap it on the home screen to count: 33, 33 and 34") },
+            choice("Your own line", { Look(this).note.ifEmpty { "None" } }) { askNote() },
         ))
         val more = card(
             choice("City", { Look(this).city?.name.orEmpty() }) { askCity() },
@@ -429,10 +438,16 @@ class MainActivity : Ui() {
         page.gap(14)
         page.addView(section("Style"))
         page.addView(card(
-            segmentRow("Back", linkedMapOf("clear" to "Clear", "glass" to "Glass", "solid" to "Solid"), { Look(this).back }) { look { back = it } },
-            segmentRow("Text", linkedMapOf("cream" to "Cream", "gold" to "Gold", "white" to "White"), { Look(this).colour }) { look { colour = it } },
+            segmentRow("Back", linkedMapOf("clear" to "None", "glass" to "Soft"), { Look(this).back }) { look { back = it } },
+            segmentRow("Text", linkedMapOf("auto" to "Auto", "cream" to "Cream", "gold" to "Gold", "dark" to "Dark"), { Look(this).colour }) { look { colour = it } },
             segmentRow("Size", linkedMapOf("s" to "Small", "m" to "Medium", "l" to "Large"), { Look(this).size }) { look { size = it } },
+            segmentRow("Align", linkedMapOf("left" to "Left", "centre" to "Centre", "right" to "Right"), { Look(this).align }) { look { align = it } },
         ).apply { setPadding(0, dp(6), 0, dp(6)) })
+    }
+
+    /** The widget's colours on this photo, as it is in the preview. */
+    private fun toneOf(photo: String): Ink? = Photos.small(96) { Photos.open(this, photo) }?.let { small ->
+        Tones(small).at(.2f, .8f).ink.also { small.recycle() }
     }
 
     private fun look(edit: Look.() -> Unit) {
@@ -448,6 +463,13 @@ class MainActivity : Ui() {
         AlertDialog.Builder(this).setTitle("Add it by hand")
             .setMessage("Hold an empty place on your home screen, choose Widgets, and look for Noor al-Qalb.")
             .setPositiveButton("OK", null).show()
+    }
+
+    private fun askNote() {
+        val line = EditText(this).apply { setText(Look(this@MainActivity).note); isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(48)) }
+        AlertDialog.Builder(this).setTitle("Your own line").setView(FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(line) })
+            .setPositiveButton("Save") { _, _ -> look { note = line.text.toString().trim() } }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun askCity(then: Look.() -> Unit = {}) {
@@ -512,6 +534,10 @@ class MainActivity : Ui() {
             },
             switch("Short texts only", "Easier to read at a glance", { !Engine.load(this).long }) { change(redraw = true) { long = !long } },
             choice("Show it on", { when (Engine.load(this).where) { "both" -> "Lock and home screen"; "home_only" -> "Home screen only"; else -> "Lock screen" } }) { chooseWhere() },
+            choice("Place of the text", { PLACES[Engine.load(this).textPlace].orEmpty() }) {
+                val keys = PLACES.keys.toList()
+                choose("Place of the text", PLACES.values.toList(), keys.indexOf(Engine.load(this).textPlace)) { change(redraw = true) { textPlace = keys[it] } }
+            },
             choice("Hijri date", {
                 when (val o = Engine.load(this).hijriOffset) {
                     0 -> "Umm al-Qura (Saudi)"
@@ -647,7 +673,9 @@ class MainActivity : Ui() {
         val TOP = 0xFF13203A.toInt()
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
         val FASTS = linkedMapOf("off" to "Off", "ramadan" to "In Ramadan", "always" to "Every day")
-        val SHOWS = linkedMapOf("turns" to "Ayah one day, hadith the next", "ayah" to "One ayah", "hadith" to "One hadith", "both" to "An ayah and a hadith")
+        val PRAYERS = linkedMapOf("off" to "Off", "next" to "The next one", "five" to "All five")
+        val PLACES = linkedMapOf("upper" to "Above a very large clock", "middle" to "In the middle", "lower" to "Near the bottom")
+        val SHOWS = linkedMapOf("ayah" to "One ayah", "hadith" to "One hadith", "turns" to "Ayah one day, hadith the next", "both" to "An ayah and a hadith")
         val LANGUAGES = linkedMapOf("en" to "English", "bn" to "বাংলা")
         const val SAVE = 1
         const val PHOTOS = 2

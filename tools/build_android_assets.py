@@ -7,23 +7,29 @@
 Only the photos marked "phone" in sources/photos.json, cropped to the middle, so the app stays small.
 Also writes the picks this version of wallpaper_core.py makes, for the app's SelfTest to compare.
 """
+import concurrent.futures as cf
 import datetime as dt
 import json
 import shutil
 import sys
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import wallpaper_core as core  # noqa: E402
 from pack_photos import listed, name_of, pack_all  # noqa: E402
-from engine import MOODS  # noqa: E402
+import library  # noqa: E402
+from engine import MOODS, catalog  # noqa: E402
 
 SRC = ROOT / "android" / "app" / "src"
+SETS = ("quiet", "painted", "haramain", "pray", "empty")  # as SETS in Photos.kt
 
 
 def photos(out: Path) -> tuple[int, dict]:
-    """Copy the photos. Returns their size, and the kind, photographer and page of each."""
+    """Copy the photos. Returns their size, and the kind, photographer, page and collections of each, with 1 if text stands
+    out on it by its colour alone."""
     chosen = [p for p in listed() if p.get("phone")]
     total = pack_all(chosen, out, tall=True, most=170_000)
     about = {name_of(p).with_suffix(".webp").as_posix(): [p["kind"], p["by"], "" if "riwaq" in p else p["title"]] for p in chosen}
@@ -35,7 +41,22 @@ def photos(out: Path) -> tuple[int, dict]:
         shutil.copyfile(p, out / name)
         about[name.as_posix()] = [kinds[p.stem], "Noor", ""]
         total += p.stat().st_size
+    known = catalog()
+    with cf.ThreadPoolExecutor(4) as ex:
+        clear = dict(zip(about, ex.map(lambda name: stands_out(out / name), about)))
+    for name, x in about.items():
+        entry = known[Path(name).stem]
+        x += [" ".join(s for s in SETS if library.belongs(entry, f"set:{s}")), int(clear[name])]
     return total, about
+
+
+def stands_out(path: Path) -> bool:
+    """Is a text clear at both of the places where the app may put it?"""
+    with Image.open(path) as im:
+        im = ImageOps.fit(im.convert("RGB"), (270, 600), Image.BOX)
+    tones = core.Tones(im, "centre")
+    tones.im = im.crop((22, 0, 248, 600)).resize((48, 90), Image.BOX)  # a text is wider on a phone than on a desktop
+    return min(max(tones._better(*part)[1:]) for part in ((0.12, 0.37), (0.45, 0.75))) >= 2.8
 
 
 def golden() -> list[dict]:

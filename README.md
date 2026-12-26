@@ -80,20 +80,20 @@ XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 will have to uninstall this one, which removes your settings and added photos.
 Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
 to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
-use the phone. Each day shows one short text, an ayah one day and a hadith the next, with the translation in
-large letters and the Arabic smaller above it, on the lock screen, with the photo alone behind your icons. Under Settings you can choose only ayat, only hadith or
-both together, allow long texts, and set the Hijri date. Your own
-photos go in under Photos: the app keeps a copy, and can use only yours, only its own, your favourites or one
-category. Under Widget
-is a home screen widget with the time, the date, the Hijri date, the next prayer, sehri and iftar, the days to
-Ramadan and the weather, each of which you can turn on or off. The internet is only used to find your city and, with Weather on,
+use the phone. Each day shows one short ayah, with the translation in large letters and the Arabic smaller above it,
+on the lock screen, with the photo alone behind your icons. As on a computer the photo is never darkened: the text
+takes its colour from it. Under Settings you can choose a hadith instead, one after the other or
+both together, allow long texts, move the text up or down, and set the Hijri date. Under Wallpapers are the categories,
+a few collections, your favourites and your own photos, of which the app keeps a copy. Any of them can be what your
+days are chosen from. Under Widget is a home screen widget without a box around it: the time, the date, the Hijri date,
+the next prayer or all five, sehri and iftar, the days to Ramadan, the weather, a dhikr counter that you tap, and a line
+of your own. Turn on what you want. Its colour follows the wallpaper. The internet is only used to find your city and, with Weather on,
 for its weather about once an hour, both from [Open-Meteo.com](https://open-meteo.com). If
 wallpapers stop changing, turn off battery saving for Noor al-Qalb in the phone's settings: some brands
 stop apps in the background.
 
-On Pixels and some other phones, a very large two-line clock covers the ayah when there are no notifications.
-Turn it off in the phone's lock screen settings (on a Pixel: Settings, Display, Lock screen, "Dynamic clock";
-the name differs between versions).
+Pixels have a very large two-line clock in the middle of the lock screen when there are no notifications, so there the
+text goes above it. If your phone has one too, choose "Above a very large clock" under Settings, Place of the text.
 
 On Mac and Linux, open the app once: from then on it starts by itself when you log in.
 

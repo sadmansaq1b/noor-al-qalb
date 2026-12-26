@@ -25,6 +25,8 @@ class SelfTest : Instrumentation() {
         step("every text fits and has its letters") { everythingFits() }
         step("same prayer times as the computer version") { prayers() }
         step("your own photos") { ownPhotos() }
+        step("the text stands out and the photo stays as it is") { contrast() }
+        step("dhikr") { dhikr() }
         step("weather") { weather() }
         step("the widget fits") { widget() }
         step("sample wallpapers") { samples() }
@@ -85,8 +87,6 @@ class SelfTest : Instrumentation() {
     private fun everythingFits(language: String): String {
         val content = Content.get(targetContext, language)
         val words = if (language == "bn") content.select(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1), null, 0, emptyList()).words!! else null
-        val day = LocalDate.of(2026, 5, 1)
-        val hijri = toHijri(day, -1)
         val longAyat = content.ayat.sortedByDescending { it.text.length + it.meaning.length }
         val longHadith = content.hadith.sortedByDescending { it.text.length }
         var worst = 0f
@@ -94,14 +94,14 @@ class SelfTest : Instrumentation() {
         for ((w, h) in listOf(1080 to 2400, 1080 to 1920, 720 to 1280, 1080 to 2520, 1600 to 2560)) {
             val p = Painter(targetContext, w, h)
             fun test(a: Entry, b: Entry) {
-                val fill = p.fill(day, hijri, Selection(a, b, "overwhelmed", "x", "overwhelmed", "for when you feel overwhelmed", words = words, hadithGrade = true))
+                val fill = p.fill(Selection(a, b, "overwhelmed", "x", "overwhelmed", null, words = words, hadithGrade = true))
                 check(fill <= 1) { "${a.id} with ${b.id} at ${w}x$h fills $fill" }
                 worst = maxOf(worst, fill)
             }
             content.ayat.forEach { test(it, longHadith[0]) }
             content.hadith.forEach { test(longAyat[0], it) }
             for ((a, b) in longAyat.take(80).zip(content.hadith.sortedByDescending { it.text.length + it.arabic.length }.take(80))) for (what in listOf("ayah", "hadith")) {
-                val fill = p.fill(day, hijri, Selection(a, b, null, "x", "x", "Jumu'ah · read Surah al-Kahf", what, words, hadithGrade = true))
+                val fill = p.fill(Selection(a, b, null, "x", "x", null, what, words, hadithGrade = true))
                 check(fill <= 1) { "$what alone, ${a.id} or ${b.id}, at ${w}x$h fills $fill" }
             }
         }
@@ -161,10 +161,12 @@ class SelfTest : Instrumentation() {
             check(noor.size >= 150 && noor.keys.all { n -> Photos.open(ctx, n).use { it.read() } > 0 }) { "${noor.size} photos" }
             check(noor.values.all { it.kind in Photos.KINDS }) { "kinds" }
             for (kind in Photos.KINDS.keys) check(noor[pick("kind:$kind", null, 3)]!!.kind == kind) { kind }
+            for (set in Photos.SETS.keys) check(set in noor[pick("set:$set", null, 3)]!!.sets) { set }
+            check(days.all { noor[pick("noor", null, it)]!!.clear }) { "a photo that text doesn't stand out on" }
             val liked = listOf(noor.keys.first(), names[0])
             check(days.map { pick("favourites", null, it) { favourites = liked } }.toSet() == liked.toSet()) { "favourites" }
             check(pick("favourites", null, 3).isNotEmpty()) { "no favourites yet" }
-            Painter(ctx, 1080, 2400).paint(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1),
+            Painter(ctx, 1080, 2400).paint(
                 Content.get(ctx).select(LocalDate.of(2026, 5, 1), toHijri(LocalDate.of(2026, 5, 1), -1), null, 0, emptyList()), names[0]).recycle()
             check(!runCatching { Photos.add(ctx, android.net.Uri.fromFile(File(ctx.filesDir, "nothing.jpg"))) }.isSuccess)
             names.forEach { Photos.remove(ctx, it) }
@@ -174,6 +176,36 @@ class SelfTest : Instrumentation() {
             File(ctx.filesDir, "photos").deleteRecursively()
             file.delete()
         }
+    }
+
+    /** On plain colours the ink must be the clearer one, and nothing may change the photo away from the letters. */
+    private fun contrast(): String {
+        for (v in 0..255 step 15) {
+            val b = Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(v, v, v)) }
+            val ink = Tones(b).at(.3f, .8f).ink
+            val got = Tones.contrast(Tones.luminance(ink.white), Tones.luminance(b.getPixel(0, 0)))
+            check(got > 3.9f) { "grey $v: only $got" }
+            check(ink.dark == (v > 128) || v in 105..150) { "grey $v: dark is ${ink.dark}" }
+        }
+        val ctx = targetContext
+        val p = Painter(ctx, 1080, 2400)
+        val day = LocalDate.of(2026, 5, 1)
+        val s = Content.get(ctx).short.select(day, toHijri(day, -1), null, 0, emptyList()).only("ayah")
+        for (place in listOf("upper", "middle", "lower")) for (photo in Photos.noor(ctx).keys.take(12)) {
+            val plain = p.paint(s, photo, text = false)
+            val with = p.paint(s, photo, place = place)
+            for (x in listOf(5, 1075)) for (y in 0 until 2400 step 40) check(plain.getPixel(x, y) == with.getPixel(x, y)) { "$photo changed at $x,$y" }
+            plain.recycle(); with.recycle()
+        }
+        return "from black to white"
+    }
+
+    private fun dhikr(): String {
+        var c = Dhikr.Count()
+        val seen = ArrayList<String>()
+        repeat(100) { c = c.next; if (c.count == 0) seen += c.toString() }
+        check(seen == listOf("Al-hamdulillah  0 / 33", "Allahu Akbar  0 / 34", "Subhanallah  0 / 33  ·  1 done")) { seen }
+        return "33, 33 and 34"
     }
 
     private fun weather(): String {
@@ -197,10 +229,13 @@ class SelfTest : Instrumentation() {
         try {
             look.city = Weather.City("Thiruvananthapuram", "", 1.0, 2.0)
             look.now = Weather.Now(-23.0, 99, true, System.currentTimeMillis())
-            for (size in listOf("s", "m", "l")) for (parts in 1..127) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
+            // every 3rd of the mixes of ten parts: each part comes with each other one
+            for (size in listOf("s", "m", "l")) for (parts in 1..1023 step 3) for ((w, h) in listOf(320 to 180, 250 to 110, 160 to 160, 110 to 50)) {
                 look.size = size
                 look.time = parts and 1 > 0; look.date = parts and 2 > 0; look.hijri = parts and 4 > 0; look.weather = parts and 8 > 0
                 look.prayer = parts and 16 > 0; look.ramadan = parts and 32 > 0; look.fasting = if (parts and 64 > 0) "always" else "off"
+                look.five = parts and 128 > 0; look.dhikr = parts and 256 > 0; look.note = if (parts and 512 > 0) "Bismillah, one thing at a time, and gently" else ""
+                look.align = listOf("left", "centre", "right")[parts % 3]
                 var wrong = ""
                 runOnMainSync {
                     val v = Widget.views(ctx, w, h).apply(ctx, android.widget.FrameLayout(ctx)) as android.view.ViewGroup
@@ -231,8 +266,8 @@ class SelfTest : Instrumentation() {
         val p = Painter(targetContext, 1080, 2400)
         var n = 0
         val short = content.short
-        fun draw(name: String, s: Selection, photo: String, text: Boolean = true, light: String = "day") {
-            val b = p.paint(day, hijri, s, photo, text, light)
+        fun draw(name: String, s: Selection, photo: String, text: Boolean = true, light: String = "day", place: String = "middle") {
+            val b = p.paint(s, photo, text, light, place)
             File(out, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             b.recycle()
             n++
@@ -251,8 +286,10 @@ class SelfTest : Instrumentation() {
         draw("bangla-ayah", bangla.short.select(day, hijri, null, 0, emptyList()).only("ayah"), general[2])
         draw("bangla-hadith-night", bangla.short.select(day, hijri, "sad", 0, emptyList()).only("hadith"), general[3], light = "night")
         draw("bangla-both-dusk", bangla.select(day, hijri, "hopeful", 0, emptyList()), general[4], light = "dusk")
+        for (place in listOf("upper", "lower")) draw("place-$place", short.select(day, hijri, null, 0, emptyList()).only("ayah"), general[5], place = place)
+        for (look in listOf("folded-paper", "indigo-relief")) draw(look, short.select(day, hijri, null, 1, emptyList()).only("ayah"), "$look.webp")
         draw("home", content.select(day, hijri, null, 0, emptyList()), general[0], text = false)
-        draw("longest-alone", Selection(short.ayat.maxBy { it.length }, short.hadith[0], null, "x", "x", "Jumu'ah · read Surah al-Kahf", "ayah"), general[1])
+        draw("longest-alone", Selection(short.ayat.maxBy { it.length }, short.hadith[0], null, "x", "x", null, "ayah"), general[1])
         draw("none", content.select(day, hijri, null, 0, emptyList()), general[0])
         val long = Selection(content.ayat.maxBy { it.text.length + it.meaning.length }, content.hadith.maxBy { it.text.length },
             null, "general", "general", null)

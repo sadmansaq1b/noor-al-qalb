@@ -20,7 +20,7 @@ in the main folder to download both sets below to your own PC. For the public-do
 
 466 pictures, all released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain):
 272 photos from Wikimedia Commons, listed first, and 194 pictures from Riwaq, below them. Many of the photos were first shared on Unsplash
-while its photos were still CC0, before June 2017. The list is in `sources/photos.json`; the Android app has 178 of
+while its photos were still CC0, before June 2017. The list is in `sources/photos.json`; the Android app has 184 of
 them. CC0 doesn't require credit, but the photographers deserve it.
 
 | Category | Mood | Photo | Photographer |

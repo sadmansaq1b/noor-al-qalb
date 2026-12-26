@@ -43,11 +43,15 @@ adb shell input keyevent SLEEP; sleep 8; adb shell input keyevent WAKEUP; sleep 
 adb shell wm dismiss-keyguard; sleep 1
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
 tap "Settings"; sleep 1; shot 6-settings
-tap "Each day"; sleep 1; shot 6-each-day; tap "One ayah"
-until_state '"last_rendered":"[^"]*\|ayah\|short\|lock"' && state | grep -qE '"current":\["[^",]*"\]' && ok "one ayah a day" || fail "one ayah: $(state)"
+tap "Each day"; sleep 1; shot 6-each-day; state | grep -qE '"last_rendered":"[^"]*\|ayah\|short\|lock"' && ok "one ayah a day" || fail "one ayah: $(state)"
+tap "One hadith"
+until_state '"last_rendered":"[^"]*\|hadith\|short\|lock"' && state | grep -qE '"current":\["[^",]*"\]' && ok "or one hadith" || fail "one hadith: $(state)"
 sleep 4
 tap "Lock screen" && sleep 1 && shot 6-choice && tap "Lock and home screen"
 until_state '"where":"both".*"last_rendered":"[^"]*both"|"last_rendered":"[^"]*both".*"where":"both"' && ok "the text can go on both screens" || fail "where: $(state)"
+sleep 3
+tap "Place of the text" && sleep 1 && tap "Near the bottom"
+until_state '"last_rendered":"[^"]*\|lower\|hadith' && ok "the text can go lower" || fail "place: $(state)"
 sleep 3
 tap "Language" && sleep 1 && tap "বাংলা"
 until_state '"language":"bn".*"last_rendered":"[^"]*\|bn\||"last_rendered":"[^"]*\|bn\|.*"language":"bn"' && ok "Bangla" || fail "Bangla: $(state)"
@@ -58,13 +62,13 @@ adb push -q "$(find "$shots/samples" -name home.jpg | head -1)" /sdcard/Pictures
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/noor-test.jpg >/dev/null
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null 2>&1
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2
-tap "Photos"; sleep 3; shot 10-photos
+tap "Wallpapers"; sleep 3; shot 10-photos
 tap "Add to favourites"; until_state '"favourites":\["' && ok "a heart keeps a photo" || fail "favourites: $(state)"
 tap "Favourites"; sleep 2; shot 10-photos-favourites
 tap "All"; sleep 1
 for _ in 1 2 3; do adb shell input swipe 500 1800 500 400 200; done; sleep 2; shot 10-photos-further
-tap "Today"; sleep 1; tap "Photos"; sleep 2
-tap "Add photos"; sleep 5; shot 11-picker
+tap "Today"; sleep 1; tap "Wallpapers"; sleep 2
+tap "Add your own"; sleep 5; shot 11-picker
 try_tap "noor-test.jpg" || try_tap "(Photo|Media) taken on.*" || fail "no photo in the picker"
 sleep 2; shot 12-picked
 try_tap "Add( \(1\))?|Done|Open|Select"; sleep 6
@@ -82,19 +86,22 @@ tap "Weather"; sleep 2; adb shell input text Dhaka; sleep 1; shot 16-city
 tap "Search"; sleep 6; shot 17-cities
 tap "Dhaka, .*Bangladesh"; sleep 6
 look | grep -q 'name="now"' && ok "weather for a chosen city" || fail "weather: $(look)"
-tap "Next prayer"; sleep 1; look | grep -q 'name="prayer" value="true"' && ok "the next prayer" || fail "prayer: $(look)"
+tap "Prayer times"; sleep 1; tap "All five"; sleep 1; look | grep -q 'name="five" value="true"' && ok "the five prayers" || fail "prayer: $(look)"
 tap "Sehri and iftar"; sleep 1; tap "Every day"; sleep 1; look | grep -q '"fasting">always' && ok "sehri and iftar" || fail "fasting: $(look)"
-shot 17-prayer; adb shell input swipe 500 1800 500 1200 400; sleep 2; tap "Days to Ramadan"; sleep 1
+shot 17-prayer; adb shell input swipe 500 1800 500 1200 400; sleep 2; tap "Days to Ramadan"; sleep 1; tap "Dhikr counter"; sleep 1
+tap "Your own line"; sleep 1; adb shell input text Bismillah; sleep 1; tap "Save"; sleep 1; look | grep -q '"note">Bismillah' && ok "an own line" || fail "note: $(look)"
 adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2; shot 17-widget-options
-tap "Gold"; tap "Clear"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"
+tap "Gold"; tap "Soft"; sleep 1; look | grep -q '"colour">gold' && ok "its look can be changed" || fail "look: $(look)"
 adb shell input swipe 500 600 500 1900 200; sleep 1; adb shell input swipe 500 600 500 1900 200; sleep 4; shot 18-widget-styled
 adb shell input swipe 500 1800 500 300 300; sleep 1; adb shell input swipe 500 1800 500 300 300; sleep 2
-tap "Glass"; tap "Cream"; sleep 1
+tap "None"; tap "Auto"; sleep 1
 adb shell input swipe 500 700 500 1900 200; sleep 1; adb shell input swipe 500 700 500 1900 200; sleep 1
 tap "Add to home screen"; sleep 3; shot 19-pin
 try_tap "Add automatically" || try_tap "Add to home screen" || try_tap "Add" || fail "the phone didn't offer to add it"
 sleep 4; adb shell input keyevent HOME; sleep 3; shot 20-home-widget
 adb shell dumpsys appwidget | grep -A3 "^Widgets:" -A40 | grep -q "ClockWidget" && ok "the widget is on the home screen" || fail "no widget"
+tap "Subhanallah.*"; sleep 2; adb shell run-as $app cat shared_prefs/dhikr.xml 2>/dev/null | grep -q " 0 1 0<" && ok "a tap counts a dhikr" || fail "dhikr"
+shot 20-home-dhikr
 adb shell dumpsys jobscheduler | grep -c "$app/.DailyJob"
 adb shell am start -W -n $app/.MainActivity >/dev/null; sleep 2; tap "Today"; sleep 2; shot 21-today
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.util.Log
 import android.view.Display
 import org.json.JSONArray
@@ -33,10 +34,15 @@ object Engine {
         var where: String
             get() = place ?: "lock"
             set(v) { place = v }
-        /** What a day shows: "turns" (an ayah one day, a hadith the next), "ayah", "hadith" or "both". */
+        /** How high the text is: "upper", "middle" or "lower". See Painter. */
+        private var height by text("text_place")
+        var textPlace: String
+            get() = height ?: if (hugeClock) "upper" else "middle"
+            set(v) { height = v }
+        /** What a day shows: "ayah", "hadith", "turns" (an ayah one day, a hadith the next) or "both". */
         private var showing by text("show")
         var show: String
-            get() = showing ?: "turns"
+            get() = showing ?: "ayah"
             set(v) { showing = v }
         var long by flag("long_texts")
         /** "en" or "bn" */
@@ -49,7 +55,7 @@ object Engine {
         var hadithGrade by flag("hadith_grade")
         /** The photo cooler at dawn, warmer at sunset and darker at night. */
         var light by flag("light_follows_day")
-        /** Which photos to use: "both", "mine", "noor", "favourites" or one kind, such as "kind:sea". */
+        /** Which photos to use: "both", "mine", "noor", "favourites" or one group, such as "kind:sea" or "set:quiet". */
         private var source by text("photos")
         var photos: String
             get() = source ?: "both"
@@ -69,6 +75,9 @@ object Engine {
         private fun number(key: String, default: Int = 0) = Prop({ o.optInt(key, default) }, { v: Int -> o.put(key, v) })
         private fun flag(key: String, default: Boolean = false) = Prop({ o.optBoolean(key, default) }, { v: Boolean -> o.put(key, v) })
     }
+
+    /** Pixels have a clock over the whole middle of the lock screen when there are no notifications. */
+    private val hugeClock = Build.VERSION.SDK_INT >= 31 && Build.MANUFACTURER.equals("Google", ignoreCase = true)
 
     class Prop<T>(private val read: () -> T, private val write: (T) -> Unit) {
         operator fun getValue(self: Any?, p: kotlin.reflect.KProperty<*>): T = read()
@@ -114,13 +123,14 @@ object Engine {
         val want = turn(st)
         st.bg?.let { if (st.bgFor == want && Photos.exists(ctx, it)) return it }
         fun forMood(all: List<String>) = all.filter { st.mood != null && Photos.moodOf(it) == st.mood }.ifEmpty { all }
-        val noor = forMood(Photos.shown(ctx, "noor", emptyList()))
+        // of Noor's own only those that a text stands out on by its colour alone, unless a group was chosen
+        val noor = forMood(Photos.shown(ctx, "noor", emptyList())).let { all -> all.filter { Photos.noor(ctx)[it]!!.clear }.ifEmpty { all } }
         val mine = Photos.forMood(ctx, st.mood)
         val files = when (st.photos) {
             "noor" -> noor
             "mine" -> mine.ifEmpty { noor }
             "both" -> noor + mine
-            else -> forMood(Photos.shown(ctx, st.photos, st.favourites)).ifEmpty { noor + mine }  // favourites, or one kind
+            else -> forMood(Photos.shown(ctx, st.photos, st.favourites)).ifEmpty { noor + mine }  // favourites, or one group
         }
         val recent = strings(st.list("recent_bg"))
         val used = recent.filter { it in files }.takeLast(files.size * 2 / 3)
@@ -147,7 +157,7 @@ object Engine {
         val photo = choosePhoto(ctx, st)
         val size = screen(ctx)
         val light = if (st.light) Prayer.light(Instant.now(), Look(ctx).city).first else "day"
-        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.language}|${st.hadithArabic}|${st.hadithGrade}|$light|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
+        val key = "$today|${st.mood ?: "-"}|${st.shuffle}|$photo|${size.x}x${size.y}|${st.hijriOffset}|${st.language}|${st.hadithArabic}|${st.hadithGrade}|$light|${st.textPlace}|${st.show}|${if (st.long) "long" else "short"}|${st.where}"
         if (!force && st.lastRendered == key) {
             save(ctx, st)
             return false
@@ -165,7 +175,8 @@ object Engine {
         val sel = content.select(today, hijri, st.mood, st.shuffle, seen).only(what, st.hadithArabic, st.hadithGrade)
         val shown = sel.shown.map { it.id }
         val painter = Painter(ctx, size.x, size.y)
-        val bitmap = painter.paint(today, hijri, sel, photo, light = light)
+        val bitmap = painter.paint(sel, photo, light = light, place = st.textPlace)
+        painter.home?.let { Look(ctx).tone = it }
 
         val home = WallpaperManager.FLAG_SYSTEM
         val lock = WallpaperManager.FLAG_LOCK
@@ -174,7 +185,7 @@ object Engine {
         // The home screen first: on some phones setting it changes the lock screen too.
         when (st.where) {
             "both", "home_only" -> set(bitmap, home)
-            "lock" -> painter.paint(today, hijri, sel, photo, text = false, light = light).let { set(it, home); it.recycle() }
+            "lock" -> painter.paint(sel, photo, text = false, light = light).let { set(it, home); it.recycle() }
         }
         if (st.where != "home_only") set(bitmap, lock)
         val tmp = File(ctx.filesDir, "wallpaper.tmp")
