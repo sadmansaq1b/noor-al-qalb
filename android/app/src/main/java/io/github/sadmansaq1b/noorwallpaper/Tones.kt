@@ -73,6 +73,9 @@ class Tones(photo: Bitmap, from: Float = .08f, to: Float = .92f) {
         return Triple(if (onDark > onLight) dark else light, onLight, onDark)
     }
 
+    /** How well a text would stand out between these heights: the contrast of its weakest part. */
+    fun clear(top: Float, bottom: Float) = better(top, bottom).let { max(it.second, it.third) }
+
     /** For a block of text between these heights. It keeps to the ink of the block above it unless the other is clearly better. */
     fun at(top: Float, bottom: Float): Band {
         val (best, onLight, onDark) = better(top, bottom)

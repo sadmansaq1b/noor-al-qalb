@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,7 +56,11 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         val c = Canvas(out)
         drawPhoto(c, photo, finishes[sel.mood] ?: plain, lights[light])
         home = Tones(out).at(.08f, .45f).ink
-        if (text) drawText(c, fit(sel, place), Tones(out, (w - column) / 2 / w, (w + column) / 2 / w))
+        if (text) {
+            val tones = Tones(out, (w - column) / 2 / w, (w + column) / 2 / w)
+            val fit = fit(sel, place)
+            drawText(c, fit.layout, clearest(fit, tones), tones)
+        }
         return out
     }
 
@@ -175,6 +180,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
                 // U+065E in the source is an open dammatan, which Amiri Quran has at U+08F1. Display only.
                 add(sel.ayah.text.replace('\u065E', '\u08F1'), arabic, Ink::white)
                 space(gap * 1.1f)
+                if (alone) block = 1
                 add("“" + marks(sel.ayah.meaning) + "”", words, Ink::white)
                 space(gap * .6f)
                 add(marks(sel.ayah.ref), ref, Ink::muted)
@@ -184,6 +190,7 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
                 if (sel.what == "hadith" && sel.hadithArabic && sel.hadith.arabic.isNotEmpty()) {
                     add(sel.hadith.arabic, hadithArabic, Ink::white)
                     space(gap)
+                    block = 1
                 }
                 add(marks(sel.hadith.text).let { if (alone && it.first() !in "'\"“‘") "“$it”" else it }, words, Ink::white)
                 space(gap * .6f)
@@ -232,36 +239,47 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         }
     }
 
-    /** The largest letters that fit, and the height the text begins at. */
-    private inner class Fit(val layout: Layout, val top: Float, val room: Float)
+    /** The largest letters that fit, and the heights between which the text has to stay. */
+    private inner class Fit(val layout: Layout, val from: Float, val to: Float)
 
     /**
      * place is "middle", between the lock screen's clock and its buttons; "upper", above the very large clock that some
      * phones have in the middle; or "lower", near the bottom. A text too long for the last two goes in the middle.
      */
     private fun fit(sel: Selection, place: String): Fit {
-        val room = h * (BOTTOM - TOP)
-        if (place == "upper" || place == "lower") for (scale in SCALES.takeWhile { it > .7f }) {
-            val l = Layout(sel, scale)
-            if (place == "upper" && l.total <= h * (UPPER_END - UPPER)) return Fit(l, h * (UPPER + (UPPER_END - UPPER) / 2) - l.total / 2, room)
-            if (place == "lower" && l.total <= h * (BOTTOM - LOWER)) return Fit(l, h * BOTTOM - l.total, room)
-        }
-        for (scale in SCALES) Layout(sel, scale).let { if (it.total <= room) return Fit(it, h * TOP + (room - it.total) / 2, room) }
-        return Layout(sel, SCALES.last()).let { Fit(it, h * TOP + (room - it.total) / 2, room) }
+        val (from, to) = when (place) { "upper" -> UPPER to UPPER_END; "lower" -> LOWER to LOWER_END; else -> TOP to BOTTOM }
+        if (place != "middle") for (scale in SCALES.takeWhile { it > .7f }) Layout(sel, scale).let { if (it.total <= h * (to - from)) return Fit(it, h * from, h * to) }
+        for (scale in SCALES) Layout(sel, scale).let { if (it.total <= h * (BOTTOM - TOP)) return Fit(it, h * TOP, h * BOTTOM) }
+        return Fit(Layout(sel, SCALES.last()), h * TOP, h * BOTTOM)
     }
 
     /** Height of the text as a share of the room it has. For SelfTest: above 1 is a bug. */
-    fun fill(sel: Selection) = fit(sel, "middle").let { it.layout.total / it.room }
+    fun fill(sel: Selection) = fit(sel, "middle").let { it.layout.total / (it.to - it.from) }
 
-    private fun drawText(c: Canvas, fit: Fit, tones: Tones) {
-        val lines = fit.layout.lines
-        val tops = lines.runningFold(fit.top) { y, line -> y + line.height }
-        val bands = lines.map { it.block }.distinct().map { b ->
-            val at = lines.indices.filter { lines[it].block == b && lines[it].style != null }
-            tones.at(tops[at.first()] / h, tops[at.last() + 1] / h)
+    /** Where the text begins: in the middle of its room, or as near to it as the text stands out well, so that no line runs from light into dark. */
+    private fun clearest(fit: Fit, tones: Tones): Float {
+        val spare = max(0f, fit.to - fit.from - fit.layout.total)
+        val starts = (0..20).sortedBy { abs(it - 10) }.map { fit.from + spare * it / 20 }
+        val found = starts.map { y -> blocks(fit.layout, y).minOf { (top, bottom) -> tones.clear(top, bottom) } }
+        val best = found.indexOfFirst { it >= 6 }.takeIf { it >= 0 } ?: found.indices.maxByOrNull { found[it] }!!
+        return starts[if (found[best] > 1.15f * found[0]) best else 0]
+    }
+
+    /** The top and bottom of each block of text, from 0 to 1. */
+    private fun blocks(layout: Layout, from: Float): List<Pair<Float, Float>> {
+        val tops = layout.lines.runningFold(from) { y, line -> y + line.height }
+        return (0..layout.lines.last().block).map { b ->
+            val at = layout.lines.indices.filter { layout.lines[it].block == b && layout.lines[it].style != null }
+            tops[at.first()] / h to tops[at.last() + 1] / h
         }
+    }
+
+    private fun drawText(c: Canvas, layout: Layout, from: Float, tones: Tones) {
+        val lines = layout.lines
+        val tops = lines.runningFold(from) { y, line -> y + line.height }
+        val bands = blocks(layout, from).map { (top, bottom) -> tones.at(top, bottom) }
         fun all(colour: (Line, Paint) -> Unit) = lines.forEachIndexed { i, line ->
-            line.style?.let { s -> fit.layout.draw(c, line.text, s, tops[i]) { colour(line, it) } }
+            line.style?.let { s -> layout.draw(c, line.text, s, tops[i]) { colour(line, it) } }
         }
         // A faint, wide haze behind light letters that don't stand out enough by their colour alone: never a hard shadow,
         // and none where the colour is enough or the letters are dark.
@@ -277,7 +295,8 @@ class Painter(private val ctx: Context, private val w: Int, private val h: Int) 
         const val BOTTOM = .89f
         private const val UPPER = .115f
         private const val UPPER_END = .37f
-        private const val LOWER = .58f
+        private const val LOWER = .54f
+        private const val LOWER_END = .82f
         private const val HAZE = 150f
         private const val SALAH = "ﷺ"
         private val SCALES = floatArrayOf(1f, .92f, .85f, .78f, .72f, .66f, .6f, .54f)

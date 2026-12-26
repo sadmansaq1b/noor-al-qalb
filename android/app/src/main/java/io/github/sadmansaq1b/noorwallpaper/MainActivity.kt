@@ -447,7 +447,7 @@ class MainActivity : Ui() {
 
     /** The widget's colours on this photo, as it is in the preview. */
     private fun toneOf(photo: String): Ink? = Photos.small(96) { Photos.open(this, photo) }?.let { small ->
-        Tones(small).at(.2f, .8f).ink.also { small.recycle() }
+        Tones(small, .2f, .8f).at(.38f, .62f).ink.also { small.recycle() }
     }
 
     private fun look(edit: Look.() -> Unit) {
