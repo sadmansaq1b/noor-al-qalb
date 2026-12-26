@@ -11,7 +11,7 @@ on:
       only:
         description: Which computers to build for
         type: choice
-        options: [all, windows]
+        options: [all, windows, linux]
         default: all
 
 permissions:
@@ -53,6 +53,7 @@ jobs:
       matrix:
         # Linux on the oldest Ubuntu there is, so the app also runs on older systems
         include: ${{ fromJSON(inputs.only == 'windows' && '[{"name":"windows","os":"windows-latest"}]' ||
+          inputs.only == 'linux' && '[{"name":"linux","os":"ubuntu-22.04"}]' ||
           '[{"name":"windows","os":"windows-latest"},{"name":"mac-apple-silicon","os":"macos-15"},{"name":"mac-intel","os":"macos-15-intel"},{"name":"linux","os":"ubuntu-22.04"}]') }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

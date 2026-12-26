@@ -16,7 +16,7 @@ for id in $(xdotool search --onlyvisible --name 'Noor al-Qalb'); do  # there is 
   echo "window $id at $X,$Y size ${WIDTH}x$HEIGHT"
   [ "$WIDTH" -ge 900 ] && [ "$HEIGHT" -ge 550 ] && break
 done
-xdotool mousemove --window "$id" $((WIDTH * 30 / 100)) $((HEIGHT * 68 / 100)) sleep 0.3 click 1
+xdotool mousemove --window "$id" $((WIDTH * 39 / 100)) $((HEIGHT * 87 / 100)) sleep 0.3 click 1
 sleep 9
 import -window root shots/after-click.png
 grep '"mood": "[a-z]' "$NOOR_DATA/state.json"  # stops here if the click did nothing
