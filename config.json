@@ -1,9 +1,10 @@
 {
   "hijri_offset": -1,
-  "text_side": "right",
+  "text_side": "auto",
   "backgrounds_dir": "backgrounds",
   "check_interval_minutes": 10,
   "mood_resets_daily": true,
   "photo_follows_mood": true,
-  "soften_photos": true
+  "soften_photos": true,
+  "text_font": "modern"
 }

@@ -35,7 +35,7 @@ from urllib.parse import quote
 import desktop
 import library
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 ROOT = Path(__file__).resolve().parent  # program files: read-only in the installed app
 FROZEN = bool(getattr(sys, "frozen", False))  # True in the installed app
 DATA_DIR = Path(os.environ.get("NOOR_DATA") or desktop.data_dir())
