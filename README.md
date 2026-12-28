@@ -22,7 +22,7 @@ It was called Noor Wallpaper until version 1.2.0.
 
 ![Choosing the mood Anxious: the wallpaper changes to "So surely with hardship comes ease"](docs/set-mood.webp)
 
-Watch the 30-second video in [English](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/noor-al-qalb-promo-en.mp4) or
+Watch the one-minute video in [English](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/noor-al-qalb-promo-en.mp4) or
 [বাংলা](https://github.com/sadmansaq1b/noor-al-qalb/releases/latest/download/noor-al-qalb-promo-bn.mp4).
 
 ![Wallpaper on a Friday with the anxious mood](previews/preview_2026-11-27_anxious.png)
