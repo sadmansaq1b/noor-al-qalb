@@ -58,7 +58,7 @@ inside. The Android app has about 200 of them, so it stays small.
 | Mac with an Intel chip | `NoorAlQalb-<version>-intel.dmg` |
 | Ubuntu, Debian, Mint | `noor-al-qalb_<version>_amd64.deb` |
 | Other Linux | `NoorAlQalb-<version>-x86_64.AppImage` |
-| Android 8 and newer | `NoorAlQalb-<version>-android-test.apk` |
+| Android 8 and newer | `NoorAlQalb-<version>-android.apk` |
 
 The Mac, Linux and Android versions are new and have only been tested on GitHub's build machines. If something
 looks wrong on yours, please [open an issue](https://github.com/sadmansaq1b/noor-al-qalb/issues).
@@ -76,8 +76,9 @@ down and choose **Open Anyway**.
 AppImage executable and open it (some systems need `libfuse2` for AppImages). It knows GNOME, KDE Plasma,
 XFCE, Cinnamon, MATE, LXQt, LXDE and sway, and uses `feh` elsewhere.
 
-**Android.** This is still a test version. Its signing key is temporary, so before installing a later version you
-will have to uninstall this one, which removes your settings and added photos.
+**Android.** From 1.4.0 the app has a permanent signing key, so later versions install over this one and keep your
+settings and photos. If you have 1.2.0 or a file with `android-test` in its name, uninstall that once first, which removes its
+settings and added photos.
 Open the file on your phone and allow your browser to install apps when it asks. Pick a mood
 to set your first wallpaper. From then on a new one comes every day, soon after midnight or when you next
 use the phone. Each day shows one short ayah, with the translation in large letters and the Arabic smaller above it,
@@ -99,7 +100,8 @@ On Mac and Linux, open the app once: from then on it starts by itself when you l
 
 - **Update:** install the newer version over the old one, then on Mac and Linux open it once. Your
   settings, history and own photos are kept.
-- **Update on Android:** uninstall the test version first. Uninstalling the app removes its data.
+- **Update on Android:** open the new file, and your settings and photos stay. Only 1.2.0 and the `android-test` file have to
+  be uninstalled first, which removes their data.
 
 ## Uninstall
 In the Noor window: **Settings**, **Uninstall Noor**. It stops the app, removes it and asks whether to keep your
