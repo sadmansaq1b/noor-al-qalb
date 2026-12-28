@@ -111,10 +111,13 @@ def phone_photos(dest: Path) -> int:
         out = dest / "phone" / p["file"]
         if out.exists():
             return None
-        try:
-            return fetch(riwaq_url(p["riwaq"], phone=True), out)
-        except Exception as e:
-            return f"{p['file']}: {e}"
+        for wait in (5, 20, 0):  # GitHub is sometimes too busy for a moment
+            try:
+                return fetch(riwaq_url(p["riwaq"], phone=True), out)
+            except Exception as e:
+                error = f"{p['file']}: {e}"
+                time.sleep(wait)
+        return error
     photos = [p for p in json.loads((ROOT / "sources" / "photos.json").read_text(encoding="utf-8")) if "riwaq" in p and p["phone"]]
     with cf.ThreadPoolExecutor(4) as ex:
         for error in filter(None, ex.map(one, photos)):
