@@ -89,6 +89,44 @@ begin
   end;
 end;
 
+function IsEmpty(Folder: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := True;
+  if FindFirst(Folder + '\*', Found) then
+    try
+      repeat
+        if (Found.Name <> '.') and (Found.Name <> '..') then
+          Result := False;
+      until not Result or not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+var
+  App, Tool: String;
+  Code: Integer;
+begin
+  { A new folder on another drive can be changed by every account on the computer, so another user could
+    swap the program. Leave it to this user, administrators and Windows. A folder that has other things in
+    it is left alone. }
+  App := RemoveBackslash(ExpandConstant('{app}'));
+  if (Step <> ssInstall) or (ExtractFileName(App) = '')
+      or (CompareText(ExtractFileDrive(App), ExtractFileDrive(ExpandConstant('{localappdata}'))) = 0) then
+    exit;
+  if DirExists(App) and (CompareText(ExtractFileName(App), '{#AppName}') <> 0) and not IsEmpty(App) then
+    exit;
+  Tool := ExpandConstant('{sys}\icacls.exe');
+  if ForceDirectories(App)
+      and Exec(Tool, '"' + App + '" /grant:r "' + GetEnv('USERDOMAIN') + '\' + GetUserNameString
+        + ':(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"', '', SW_HIDE, ewWaitUntilTerminated, Code)
+      and (Code = 0) then
+    Exec(Tool, '"' + App + '" /inheritance:r', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step = usUninstall then

@@ -1,6 +1,6 @@
 """Build the app and its installers for the system this runs on.
 
-    pip install -r requirements.txt pyinstaller
+    pip install --require-hashes -r requirements-build.txt
     python get_backgrounds.py --moods     # the photos that go into the app
     python tools/build_app.py             # -> dist/
 

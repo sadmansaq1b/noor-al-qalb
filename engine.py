@@ -48,6 +48,7 @@ LOCK_PATH = DATA_DIR / "engine.lock"
 MOODS = ["anxious", "sad", "angry", "lonely", "unmotivated", "overwhelmed",
          "rizq", "grateful", "hopeful", "driven"]  # the same in wallpaper_core, which is slow to import
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+PHOTO_TYPES = ("JPEG", "PNG", "WEBP", "BMP", "TIFF")  # all that Pillow may open: its many rare types are a way in for a harmful file
 KEEP_FILES = 3
 HISTORY = 1500  # ids of ayat and ahadith already shown, so 1000+ entries come round before repeats
 
@@ -363,7 +364,7 @@ def add_photo(cfg, src: Path) -> Path:
     from PIL import Image, ImageOps
     if len(my_photos(cfg)) >= MOST_PHOTOS:
         raise ValueError(f"there is room for {MOST_PHOTOS} photos")
-    with Image.open(src) as im:
+    with Image.open(src, formats=PHOTO_TYPES) as im:
         im = ImageOps.exif_transpose(im)
         if im.mode in ("RGBA", "LA", "P"):
             im = im.convert("RGBA")

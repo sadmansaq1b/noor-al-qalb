@@ -117,7 +117,8 @@ adb shell am broadcast -a android.intent.action.TIME_SET -n $app/.Wake >/dev/nul
 until_state "\"last_rendered\":\"$tomorrow\\|-\\|0" && ok "a new day brings a new wallpaper" || fail "new day $tomorrow: $(state)"
 adb shell input keyevent HOME; sleep 3; shot 8-next-day
 
-adb install -r "$apks/app-release.apk" >/dev/null && adb shell am start -W -n $app/.MainActivity | grep -q "Status: ok" && ok "the release build opens" || fail "release build"
+adb uninstall $app >/dev/null  # the release is signed with another key, which a phone refuses as an update
+adb install "$apks/app-release.apk" >/dev/null && adb install -r "$apks/app-release.apk" >/dev/null && adb shell am start -W -n $app/.MainActivity | grep -q "Status: ok" && ok "the release build opens" || fail "release build"
 sleep 3; shot 9-release
 adb logcat -d -s Noor:V AndroidRuntime:E | tail -40
 adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -q "$app" && fail "it crashed"

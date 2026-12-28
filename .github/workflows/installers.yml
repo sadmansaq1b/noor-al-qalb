@@ -25,22 +25,22 @@ jobs:
     # downloaded once, then shared, so Wikimedia isn't asked four times
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Tag matches VERSION in engine.py
         if: github.ref_type == 'tag'
         run: grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" engine.py
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         id: saved
         with:
           path: backgrounds
           key: photos-${{ hashFiles('sources/photos.json', 'backgrounds/README.md') }}
       - run: python3 get_backgrounds.py --moods
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         if: steps.saved.outputs.cache-hit != 'true'
         with:
           path: backgrounds
           key: ${{ steps.saved.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: photos
           path: backgrounds
@@ -59,13 +59,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - run: python -m pip install --require-hashes -r requirements-build.txt
       - run: python tools/check_content.py
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: photos
           path: backgrounds
@@ -80,6 +80,7 @@ jobs:
           sudo apt-get install -qy --no-install-recommends xvfb xfce4-session xfwm4 xfdesktop4 xfconf dbus-x11 \
             x11-xserver-utils imagemagick xdotool desktop-file-utils libxft2 gsettings-desktop-schemas libglib2.0-bin
           curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          echo "46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1  $RUNNER_TEMP/appimagetool" | sha256sum -c
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
 
@@ -114,13 +115,13 @@ jobs:
           test ! -e /opt/noor-al-qalb
           echo "ok    the deb uninstalls and stops the engine"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: screenshots-${{ matrix.name }}
           path: shots
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: installer-${{ matrix.name }}
           path: dist/*
@@ -128,7 +129,9 @@ jobs:
   android:
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/android.yml
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   release:
     if: github.ref_type == 'tag'
@@ -140,7 +143,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: installer-*
           merge-multiple: true

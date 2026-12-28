@@ -110,6 +110,8 @@ Keep each PR to one change. Include a preview image if you touch the layout, and
    the same without a release, and `android/...` does it for the Android app.
    The APK only goes into the release if the repo has the secrets `ANDROID_KEYSTORE_BASE64` and
    `ANDROID_KEYSTORE_PASSWORD`. Phones accept an update only if it is signed with the same key as before,
-   so keep that key and its password safe, and never commit them.
+   so keep that key and its password safe, and never commit them. Only the job `sign` in `android.yml` sees them.
+   The build uses the exact versions in `requirements-build.txt` and in the workflows. To renew the first, run
+   `uv pip compile --universal --python-version 3.12 --generate-hashes requirements.txt requirements-build.in -o requirements-build.txt`.
 3. Attach the four promo videos to the draft (the README links to two of them in the latest release), check
    the notes, and publish.

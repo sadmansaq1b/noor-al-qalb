@@ -541,10 +541,12 @@ def best_side(im: Image.Image) -> str:
 
 CENTRES = {"left": 0.30, "centre": 0.50, "right": 0.70}  # of the text column
 
+PHOTO_TYPES = ("JPEG", "PNG", "WEBP", "BMP", "TIFF")  # the same in engine.py
+
 
 def photo_background(path: Path, size, finish=PLAIN, light="day") -> Image.Image:
     W, H = size
-    im = Image.open(path).convert("RGB")
+    im = Image.open(path, formats=PHOTO_TYPES).convert("RGB")
     s = max(W / im.width, H / im.height)
     im = im.resize((math.ceil(im.width * s), math.ceil(im.height * s)), Image.LANCZOS)
     l, t = (im.width - W) // 2, (im.height - H) // 2

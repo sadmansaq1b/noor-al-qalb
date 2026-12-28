@@ -414,7 +414,7 @@ class App:
 
     @staticmethod
     def cut(path: Path, w, h):
-        with Image.open(path) as im:
+        with Image.open(path, formats=engine.PHOTO_TYPES) as im:
             im.draft("RGB", (w * 2, h * 2))  # a big photo is read at a smaller size, which is much faster
             return ImageOps.fit(im.convert("RGB"), (w, h), Image.BILINEAR if im.width > w * 4 else Image.LANCZOS)
 

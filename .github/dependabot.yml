@@ -1,0 +1,10 @@
+# The workflows use exact versions of their actions. Once a month this proposes the newer ones in one PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
